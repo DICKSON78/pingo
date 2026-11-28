@@ -1,0 +1,15 @@
+<?php
+
+namespace App\Exceptions;
+
+use RuntimeException;
+
+class InsufficientCreditsException extends RuntimeException
+{
+    public function __construct(
+        public readonly int $required,
+        public readonly int $available,
+    ) {
+        parent::__construct("Insufficient credits: {$required} required, {$available} available.");
+    }
+}

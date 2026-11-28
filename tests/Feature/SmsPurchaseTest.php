@@ -1,0 +1,160 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\SmsPackage;
+use App\Models\SmsPurchase;
+use App\Models\User;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class SmsPurchaseTest extends TestCase
+{
+    use LazilyRefreshDatabase;
+
+    public function test_creates_a_pending_purchase_from_the_owners_own_package(): void
+    {
+        config()->set('services.textify.api_key', 'test-key');
+
+        $user = User::factory()->create();
+        $user->forceFill([
+            'credits' => 10,
+            'provider_customer_id' => 'cust-123',
+        ])->save();
+
+        $package = SmsPackage::create([
+            'name' => 'Starter',
+            'credits' => 100,
+            'price' => 2000,
+            'is_active' => true,
+        ]);
+
+        Http::fake([
+            '*/purchases' => Http::response([
+                'success' => true,
+                'data' => ['id' => 'purchase-123', 'reference' => '104822'],
+            ], 201),
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('credits.packages.store'), [
+                'package_id' => $package->id,
+                'customer_phone_number' => '+255712345678',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('sms_purchases', [
+            'user_id' => $user->id,
+            'provider_purchase_id' => 'purchase-123',
+            'bundle_name' => 'Starter',
+            'quantity' => 100,
+            'amount' => 2000,
+            'status' => 'pending',
+        ]);
+        $this->assertSame(10, $user->fresh()->credits);
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://portal.textify.africa/api/v1/purchases'
+            && $request['quantity'] === 100
+            && $request['amount'] == 2000
+            && $request['user_id'] === 'cust-123');
+    }
+
+    public function test_falls_back_to_the_owners_account_and_sends_ussd_to_the_phone(): void
+    {
+        config()->set('services.textify.api_key', 'test-key');
+
+        $user = User::factory()->create();
+
+        $package = SmsPackage::create([
+            'name' => 'Starter',
+            'credits' => 100,
+            'price' => 2000,
+            'is_active' => true,
+        ]);
+
+        Http::fake([
+            '*/purchases/customers*' => Http::response([
+                'success' => true,
+                'data' => ['data' => []],
+            ]),
+            '*/purchases' => Http::response([
+                'success' => true,
+                'data' => ['id' => 'purchase-own', 'reference' => 'REF-OWN'],
+            ], 201),
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('credits.packages.store'), [
+                'package_id' => $package->id,
+                'customer_phone_number' => '0712345678',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('sms_purchases', [
+            'user_id' => $user->id,
+            'provider_purchase_id' => 'purchase-own',
+            'is_own_account' => 1,
+            'customer_phone_number' => '0712345678',
+        ]);
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://portal.textify.africa/api/v1/purchases'
+            && ! isset($request['user_id'])
+            && $request['customer_phone_number'] === '0712345678');
+    }
+
+    public function test_checking_a_paid_purchase_credits_the_wallet(): void
+    {
+        config()->set('services.textify.api_key', 'test-key');
+
+        $user = User::factory()->create();
+        $user->forceFill(['credits' => 0])->save();
+
+        $purchase = SmsPurchase::factory()->for($user)->create([
+            'provider_purchase_id' => 'purchase-check',
+            'quantity' => 100,
+            'status' => 'pending',
+        ]);
+
+        Http::fake([
+            '*/purchases/status' => Http::response([
+                'success' => true,
+                'data' => ['status' => 'paid'],
+            ]),
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('credits.purchases.check', $purchase))
+            ->assertRedirect();
+
+        $this->assertSame(100, $user->fresh()->credits);
+        $this->assertSame('paid', $purchase->fresh()->status->value);
+    }
+
+    public function test_requires_a_phone_number_when_buying_for_the_owners_account(): void
+    {
+        config()->set('services.textify.api_key', 'test-key');
+
+        $user = User::factory()->create();
+
+        $package = SmsPackage::create([
+            'name' => 'Starter',
+            'credits' => 100,
+            'price' => 2000,
+            'is_active' => true,
+        ]);
+
+        Http::fake([
+            '*/purchases/customers*' => Http::response([
+                'success' => true,
+                'data' => ['data' => []],
+            ]),
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('credits.packages.store'), ['package_id' => $package->id])
+            ->assertSessionHas('flash.type', 'error');
+
+        $this->assertDatabaseCount('sms_purchases', 0);
+    }
+}
