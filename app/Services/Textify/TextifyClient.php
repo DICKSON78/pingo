@@ -135,9 +135,15 @@ final class TextifyClient
      *
      * @throws TextifyException
      */
-    public function contacts(): array
+    public function contacts(?string $customerId = null): array
     {
-        return data_get($this->request('get', 'contacts?limit=100'), 'data.data', []);
+        $query = ['limit' => 100];
+
+        if (filled($customerId)) {
+            $query['user_id'] = $customerId;
+        }
+
+        return data_get($this->request('get', 'contacts', $query), 'data.data', []);
     }
 
     /**
@@ -206,9 +212,15 @@ final class TextifyClient
      *
      * @throws TextifyException
      */
-    public function voiceCalls(): array
+    public function voiceCalls(?string $customerId = null): array
     {
-        return data_get($this->request('get', 'voice/calls?limit=20'), 'data.data', []);
+        $query = ['limit' => 20];
+
+        if (filled($customerId)) {
+            $query['user_id'] = $customerId;
+        }
+
+        return data_get($this->request('get', 'voice/calls', $query), 'data.data', []);
     }
 
     /**

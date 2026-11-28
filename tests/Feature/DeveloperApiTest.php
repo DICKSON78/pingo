@@ -42,7 +42,6 @@ class DeveloperApiTest extends TestCase
 
         $this->postJson('/api/v1/messages', [
             'channel' => 'sms',
-            'sender_name' => 'PINGO',
             'body' => 'Habari!',
             'recipients' => ['0712345678', '0755123456'],
         ])

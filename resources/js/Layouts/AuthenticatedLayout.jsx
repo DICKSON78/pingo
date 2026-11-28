@@ -1,7 +1,7 @@
 import ApplicationLogo from '@/Components/ApplicationLogo';
 import FlashMessage from '@/Components/FlashMessage';
 import Icon from '@/Components/Icon';
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
 const navGroups = [
@@ -69,6 +69,12 @@ export default function AuthenticatedLayout({ children }) {
     }, [usePage().url]);
 
     const isActive = (path) => route().current(path);
+
+    const logout = () => {
+        router.post(route('logout'), {}, {
+            onSuccess: () => window.location.replace('/'),
+        });
+    };
 
     useEffect(() => {
         navGroups.forEach((group, index) => {
@@ -201,15 +207,14 @@ export default function AuthenticatedLayout({ children }) {
                         <p className="sidebar-user-name">{user.name}</p>
                         <p className="sidebar-user-role">{roleLabel}</p>
                     </div>
-                    <Link
-                        href={route('logout')}
-                        method="post"
-                        as="button"
+                    <button
+                        type="button"
+                        onClick={logout}
                         className="text-white/60 hover:text-white"
                         aria-label="Log out"
                     >
                         <Icon name="SignOut" size={18} />
-                    </Link>
+                    </button>
                 </div>
             </div>
         </>
@@ -332,15 +337,10 @@ export default function AuthenticatedLayout({ children }) {
                                         Credits
                                     </Link>
                                     <div className="dropdown-divider" />
-                                    <Link
-                                        href={route('logout')}
-                                        method="post"
-                                        as="button"
-                                        className="dropdown-item"
-                                    >
+                                    <button type="button" onClick={logout} className="dropdown-item">
                                         <Icon name="SignOut" size={18} />
                                         Sign out
-                                    </Link>
+                                    </button>
                                 </div>
                             )}
                         </div>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Actions\AllowedSenderNames;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -20,7 +21,7 @@ class SendOtpApiRequest extends FormRequest
             'phone_number' => ['required', 'string', 'regex:/^\+?\d{9,15}$/'],
             'channel' => ['sometimes', 'string', Rule::in(['sms', 'whatsapp'])],
             'brand_name' => ['nullable', 'string', 'max:255'],
-            'sender_name' => ['nullable', 'string', 'max:255'],
+            'sender_name' => ['nullable', 'string', 'max:255', Rule::in(app(AllowedSenderNames::class)->names($this->user()))],
         ];
     }
 }

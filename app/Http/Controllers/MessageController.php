@@ -2,18 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\AllowedSenderNames;
 use App\Actions\CreateMessage;
 use App\Exceptions\InsufficientCreditsException;
-use App\Exceptions\TextifyException;
 use App\Http\Requests\StoreMessageRequest;
 use App\Models\Message;
 use App\Models\WhatsappTemplate;
-use App\Services\Textify\TextifyClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -34,18 +32,8 @@ class MessageController extends Controller
     /**
      * Show the compose form and its recipient options.
      */
-    public function create(Request $request, TextifyClient $client): Response
+    public function create(Request $request, AllowedSenderNames $allowedSenderNames): Response
     {
-        $senderNames = [];
-
-        if (! app()->runningUnitTests() && $client->isConfigured()) {
-            try {
-                $senderNames = Cache::remember('textify.sender_names', now()->addMinutes(10), fn () => $client->senderNames());
-            } catch (TextifyException) {
-                $senderNames = [];
-            }
-        }
-
         return Inertia::render('Messages/Create', [
             'contacts' => $request->user()->contacts()
                 ->get(['id', 'name', 'phone_number']),
@@ -57,13 +45,7 @@ class MessageController extends Controller
             'whatsappTemplates' => WhatsappTemplate::where('is_active', true)
                 ->orderBy('name')
                 ->get(['id', 'name', 'template_id', 'params_count', 'preview']),
-            'senderNames' => collect($senderNames)
-                ->filter(fn (array $item) => ($item['status'] ?? null) === 'approved'
-                    && ! ($item['is_disabled'] ?? false)
-                    && ($item['name'] ?? null) !== 'Textify')
-                ->map(fn (array $item) => ['id' => $item['id'], 'name' => $item['name']])
-                ->values()
-                ->all(),
+            'senderNames' => $allowedSenderNames->for($request->user()),
             'credits' => $request->user()->credits,
         ]);
     }

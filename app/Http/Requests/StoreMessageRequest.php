@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Actions\AllowedSenderNames;
 use App\Models\Contact;
 use App\Models\ContactList;
 use App\Models\Message;
@@ -32,7 +33,7 @@ class StoreMessageRequest extends FormRequest
         return [
             'body' => ['required', 'string', 'max:1600'],
             'channel' => ['required', 'string', Rule::in(['sms', 'whatsapp'])],
-            'sender_name' => ['nullable', 'string', 'max:255'],
+            'sender_name' => ['nullable', 'string', 'max:255', Rule::in(app(AllowedSenderNames::class)->names($this->user()))],
             'whatsapp_template_id' => ['nullable', 'integer', 'exists:whatsapp_templates,id'],
             'template_params' => ['nullable', 'string', 'max:1000'],
             'contacts' => ['sometimes', 'array'],

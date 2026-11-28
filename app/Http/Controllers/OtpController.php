@@ -2,39 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\AllowedSenderNames;
 use App\Exceptions\TextifyException;
 use App\Http\Requests\StoreOtpRequest;
 use App\Http\Requests\VerifyOtpRequest;
 use App\Services\Textify\TextifyClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class OtpController extends Controller
 {
-    public function index(Request $request, TextifyClient $client): Response
+    public function index(Request $request, AllowedSenderNames $allowedSenderNames): Response
     {
-        $senderNames = [];
-
-        if (! app()->runningUnitTests() && $client->isConfigured()) {
-            try {
-                $senderNames = Cache::remember('textify.sender_names', now()->addMinutes(10), fn () => $client->senderNames());
-            } catch (TextifyException) {
-                $senderNames = [];
-            }
-        }
-
         return Inertia::render('Otp/Index', [
             'requests' => $request->user()->otpRequests()->latest()->paginate(10),
-            'senderNames' => collect($senderNames)
-                ->filter(fn (array $item) => ($item['status'] ?? null) === 'approved'
-                    && ! ($item['is_disabled'] ?? false)
-                    && ($item['name'] ?? null) !== 'Textify')
-                ->map(fn (array $item) => $item['name'])
-                ->values()
-                ->all(),
+            'senderNames' => $allowedSenderNames->names($request->user()),
         ]);
     }
 

@@ -15,12 +15,14 @@ class PartnerApiExtraTest extends TestCase
     {
         config()->set('services.textify.api_key', 'test-key');
         $user = User::factory()->create();
+        $user->forceFill(['provider_customer_id' => 'cust-123'])->save();
 
         Http::fake([
             '*/contacts*' => Http::response([
                 'success' => true,
                 'data' => ['data' => [[
                     'id' => 'textify-contact-1',
+                    'user_id' => 'cust-123',
                     'first_name' => 'Asha',
                     'last_name' => 'Mwalimu',
                     'phone_number' => '255750731387',

@@ -21,8 +21,34 @@ final class SyncTextifyContacts
         $imported = 0;
         $updated = 0;
         $skipped = 0;
+        $customerId = (string) ($user->provider_customer_id ?? '');
 
-        foreach ($this->client->contacts() as $contact) {
+        $linkedProviderIds = $user->contacts()
+            ->whereNotNull('provider_contact_id')
+            ->pluck('provider_contact_id')
+            ->map(fn ($value) => (string) $value)
+            ->all();
+
+        foreach ($this->client->contacts($customerId) as $contact) {
+            $textifyId = (string) ($contact['id'] ?? '');
+            $contactCustomerId = (string) (data_get($contact, 'user_id')
+                ?? data_get($contact, 'customer_id')
+                ?? data_get($contact, 'user.id')
+                ?? data_get($contact, 'customer.id')
+                ?? '');
+
+            if ($contactCustomerId !== '') {
+                if ($customerId === '' || $contactCustomerId !== $customerId) {
+                    $skipped++;
+
+                    continue;
+                }
+            } elseif ($textifyId === '' || ! in_array($textifyId, $linkedProviderIds, true)) {
+                $skipped++;
+
+                continue;
+            }
+
             $phone = trim((string) ($contact['phone_number'] ?? ''));
 
             if ($phone === '') {
@@ -36,8 +62,6 @@ final class SyncTextifyContacts
                 $contact['middle_name'] ?? null,
                 $contact['last_name'] ?? null,
             ])->filter()->implode(' ')) ?: 'Imported contact';
-
-            $textifyId = (string) ($contact['id'] ?? '');
 
             $existing = Contact::where('user_id', $user->id)
                 ->when($textifyId !== '', fn ($query) => $query->where('provider_contact_id', $textifyId))

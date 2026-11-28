@@ -10,7 +10,7 @@ import TableEmptyState from '@/Components/TableEmptyState';
 import TableIcon from '@/Components/TableIcon';
 import TableToolbar from '@/Components/TableToolbar';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 function ContactForm({ contact, onClose }) {
@@ -128,6 +128,7 @@ function ImportForm({ onClose }) {
 }
 
 export default function ContactsIndex({ contacts, filters }) {
+    const currentUserId = usePage().props.auth.user.id;
     const [formContact, setFormContact] = useState(null);
     const [showAdd, setShowAdd] = useState(false);
     const [showImport, setShowImport] = useState(false);
@@ -136,6 +137,12 @@ export default function ContactsIndex({ contacts, filters }) {
     useEffect(() => {
         setSearch(filters.search ?? '');
     }, [filters.search]);
+
+    useEffect(() => {
+        setFormContact(null);
+        setShowAdd(false);
+        setShowImport(false);
+    }, [currentUserId]);
 
     const submitSearch = (event) => {
         event.preventDefault();

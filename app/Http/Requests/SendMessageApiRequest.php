@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Actions\AllowedSenderNames;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,7 +20,7 @@ class SendMessageApiRequest extends FormRequest
         return [
             'channel' => ['required', 'string', Rule::in(['sms', 'whatsapp'])],
             'body' => ['required_if:channel,sms', 'string', 'max:1600'],
-            'sender_name' => ['nullable', 'string', 'max:255'],
+            'sender_name' => ['nullable', 'string', 'max:255', Rule::in(app(AllowedSenderNames::class)->names($this->user()))],
             'recipients' => ['required', 'array', 'min:1', 'max:1000'],
             'recipients.*' => ['string', 'regex:/^\+?\d{9,15}$/'],
             'whatsapp_template_id' => ['required_if:channel,whatsapp', 'nullable', 'integer', 'exists:whatsapp_templates,id'],

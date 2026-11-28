@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\VoiceOtpFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,5 +19,19 @@ class VoiceOtp extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Scope implicit route bindings to the authenticated user.
+     *
+     * @param  Builder<VoiceOtp>  $query
+     * @param  mixed  $value
+     * @param  string|null  $field
+     * @return Builder<VoiceOtp>
+     */
+    public function resolveRouteBindingQuery($query, $value, $field = null)
+    {
+        return parent::resolveRouteBindingQuery($query, $value, $field)
+            ->where('user_id', auth()->id());
     }
 }

@@ -121,6 +121,12 @@ class User extends Authenticatable
         return $this->hasMany(VoiceOtp::class);
     }
 
+    /** @return HasMany<VoiceOptOut, $this> */
+    public function voiceOptOuts(): HasMany
+    {
+        return $this->hasMany(VoiceOptOut::class);
+    }
+
     /**
      * Determine whether the user has enough credits for a campaign.
      */
