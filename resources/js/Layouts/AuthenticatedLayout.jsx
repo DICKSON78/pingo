@@ -2,7 +2,7 @@ import ApplicationLogo from '@/Components/ApplicationLogo';
 import FlashMessage from '@/Components/FlashMessage';
 import Icon from '@/Components/Icon';
 import { Link, router, usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const navGroups = [
     {
@@ -44,9 +44,13 @@ const navGroups = [
     },
 ];
 
+const ACTIVITY_KEY = 'pingo:last-activity';
+const LOGOUT_KEY = 'pingo:logged-out';
+
 export default function AuthenticatedLayout({ children }) {
-    const { auth } = usePage().props;
+    const { auth, idleTimeoutSeconds } = usePage().props;
     const user = auth.user;
+    const idleLimitMs = Math.max(1, Number(idleTimeoutSeconds) || 300) * 1000;
 
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [collapsedGroups, setCollapsedGroups] = useState({});
@@ -56,11 +60,79 @@ export default function AuthenticatedLayout({ children }) {
 
     const desktopSidebarRef = useRef(null);
     const mobileSidebarRef = useRef(null);
+    const loggingOutRef = useRef(false);
+
+    const logout = useCallback(() => {
+        if (loggingOutRef.current) {
+            return;
+        }
+
+        loggingOutRef.current = true;
+        router.post(route('logout'), {}, {
+            onSuccess: () => {
+                try {
+                    localStorage.setItem(LOGOUT_KEY, String(Date.now()));
+                } catch {
+                    // Storage may be unavailable in private browsing.
+                }
+                window.location.replace('/');
+            },
+        });
+    }, []);
 
     useEffect(() => {
         const timer = setInterval(() => setNow(new Date()), 1000);
         return () => clearInterval(timer);
     }, []);
+
+    useEffect(() => {
+        let lastActivity = Date.now();
+        let lastStoredActivity = 0;
+
+        const markActivity = () => {
+            lastActivity = Date.now();
+
+            if (lastActivity - lastStoredActivity < 5000) {
+                return;
+            }
+
+            lastStoredActivity = lastActivity;
+            try {
+                localStorage.setItem(ACTIVITY_KEY, String(lastActivity));
+            } catch {
+                // Storage may be unavailable in private browsing.
+            }
+        };
+
+        const onStorage = (event) => {
+            if (event.key === LOGOUT_KEY) {
+                window.location.replace('/');
+            }
+
+            if (event.key === ACTIVITY_KEY) {
+                const value = Number(event.newValue);
+                if (Number.isFinite(value)) {
+                    lastActivity = value;
+                }
+            }
+        };
+
+        const activityEvents = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart', 'pointerdown'];
+        activityEvents.forEach((eventName) => window.addEventListener(eventName, markActivity, { passive: true }));
+        window.addEventListener('storage', onStorage);
+
+        const timer = window.setInterval(() => {
+            if (Date.now() - lastActivity >= idleLimitMs) {
+                logout();
+            }
+        }, 5000);
+
+        return () => {
+            activityEvents.forEach((eventName) => window.removeEventListener(eventName, markActivity));
+            window.removeEventListener('storage', onStorage);
+            window.clearInterval(timer);
+        };
+    }, [idleLimitMs, logout]);
 
     useEffect(() => {
         setUserMenuOpen(false);
@@ -69,12 +141,6 @@ export default function AuthenticatedLayout({ children }) {
     }, [usePage().url]);
 
     const isActive = (path) => route().current(path);
-
-    const logout = () => {
-        router.post(route('logout'), {}, {
-            onSuccess: () => window.location.replace('/'),
-        });
-    };
 
     useEffect(() => {
         navGroups.forEach((group, index) => {

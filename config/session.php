@@ -34,6 +34,18 @@ return [
 
     'lifetime' => (int) env('SESSION_LIFETIME', 120),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Dashboard Idle Timeout
+    |--------------------------------------------------------------------------
+    |
+    | Authenticated dashboard sessions are ended after this many minutes
+    | without activity, even when the session cookie itself is still valid.
+    |
+    */
+
+    'idle_timeout_minutes' => (int) env('SESSION_IDLE_TIMEOUT_MINUTES', 5),
+
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 
     /*

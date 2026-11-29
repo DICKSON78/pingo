@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnforceIdleSessionTimeout;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\NoCacheForAuthenticatedResponses;
 use Illuminate\Foundation\Application;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
             NoCacheForAuthenticatedResponses::class,
+            EnforceIdleSessionTimeout::class,
         ]);
 
         //

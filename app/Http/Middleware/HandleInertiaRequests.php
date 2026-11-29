@@ -35,6 +35,7 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'flash' => fn () => $request->session()->get('flash'),
+            'idleTimeoutSeconds' => max(1, (int) config('session.idle_timeout_minutes', 5)) * 60,
         ];
     }
 }

@@ -55,6 +55,36 @@ class SessionSecurityTest extends TestCase
         $this->withToken($plainToken)->getJson('/api/v1/me')->assertUnauthorized();
     }
 
+    public function test_dashboard_logs_out_after_five_minutes_of_inactivity(): void
+    {
+        config()->set('session.idle_timeout_minutes', 5);
+        $user = User::factory()->create();
+        $user->createToken('Integration');
+
+        $response = $this->withSession([
+            'last_activity' => now()->subMinutes(6)->getTimestamp(),
+        ])->actingAs($user)->get('/dashboard');
+
+        $response->assertRedirect(route('login'))
+            ->assertSessionHas('status', 'Your session ended after 5 minutes of inactivity. Please sign in again.');
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        $this->assertGuest();
+        $this->assertSame(0, $user->tokens()->count());
+    }
+
+    public function test_activity_keeps_user_signed_in_and_refreshes_idle_timer(): void
+    {
+        config()->set('session.idle_timeout_minutes', 5);
+        $user = User::factory()->create();
+
+        $this->withSession([
+            'last_activity' => now()->subMinutes(4)->getTimestamp(),
+        ])->actingAs($user)->get('/dashboard')->assertOk();
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertGreaterThan(now()->subMinute()->getTimestamp(), (int) session('last_activity'));
+    }
+
     public function test_api_cannot_read_another_users_message(): void
     {
         $owner = User::factory()->create();
