@@ -23,8 +23,18 @@ final class AllowedSenderNames
         }
 
         try {
-            $senderNames = Cache::remember('textify.sender_names', now()->addMinutes(10), fn () => $this->client->senderNames());
-        } catch (TextifyException) {
+            $senderNames = Cache::get('textify.sender_names');
+
+            if (! is_array($senderNames) || $senderNames === []) {
+                $senderNames = $this->client->senderNames();
+
+                if ($senderNames !== []) {
+                    Cache::put('textify.sender_names', $senderNames, now()->addMinutes(10));
+                }
+            }
+        } catch (TextifyException $exception) {
+            report($exception);
+
             return [];
         }
 

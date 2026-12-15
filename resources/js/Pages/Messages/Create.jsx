@@ -12,7 +12,7 @@ function toLocalInput(date) {
     return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 16);
 }
 
-export default function MessagesCreate({ contacts, contactLists, templates, senderNames, whatsappTemplates, credits }) {
+export default function MessagesCreate({ contacts, contactLists, templates, senderNames, whatsappTemplates, credits, gatewayConfigured }) {
     const form = useForm({
         body: '',
         channel: 'sms',
@@ -153,6 +153,12 @@ export default function MessagesCreate({ contacts, contactLists, templates, send
                                             <option key={item.id} value={item.name}>{item.name}</option>
                                         ))}
                                     </select>
+                                    {!gatewayConfigured && (
+                                        <div className="notice error">
+                                            <Icon name="WarningCircle" size={16} />
+                                            <span>SMS provider is not configured. Set your SMS provider API key in .env to load sender names.</span>
+                                        </div>
+                                    )}
                                     <p className="form-hint">Only approved, enabled sender names are shown.</p>
                                     <InputError message={form.errors.sender_name} />
                                 </div>

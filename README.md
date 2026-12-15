@@ -1,3 +1,28 @@
+## Pingo — local setup
+
+```bash
+cp .env.example .env
+php artisan key:generate
+```
+
+Set these in `.env` (the SMS provider key is required for purchases and sender names — without it the buy buttons stay disabled and no sender names load):
+
+```env
+TEXTIFY_API_KEY=your-provider-api-key
+TEXTIFY_BASE_URL=https://portal.textify.africa/api/v1
+TEXTIFY_SENDER_NAME=PINGO
+TEXTIFY_WEBHOOK_SECRET=
+```
+
+Then run migrations and, if `.env` changed after caching, clear the config cache:
+
+```bash
+php artisan migrate
+php artisan config:clear
+npm install && npm run build
+php artisan test
+```
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">

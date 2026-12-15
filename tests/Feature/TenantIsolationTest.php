@@ -188,6 +188,34 @@ class TenantIsolationTest extends TestCase
         $this->assertDatabaseMissing('contacts', ['user_id' => $user->id, 'phone_number' => '255722222222']);
     }
 
+    public function test_empty_cached_sender_names_are_refetched_from_the_provider(): void
+    {
+        Cache::flush();
+        config()->set('services.textify.api_key', 'test-key');
+        $this->fakeSenderNames();
+        Cache::put('textify.sender_names', [], now()->addMinutes(10));
+
+        $user = User::factory()->create();
+        $user->forceFill(['provider_customer_id' => 'cust-owner'])->save();
+
+        $this->actingAs($user)
+            ->get(route('messages.create'))
+            ->assertInertia(fn ($page) => $page->where('senderNames', [
+                ['id' => 'sn-1', 'name' => 'PINGO'],
+            ]));
+    }
+
+    public function test_compose_page_reports_when_the_gateway_is_not_configured(): void
+    {
+        config()->set('services.textify.api_key', null);
+
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('messages.create'))
+            ->assertInertia(fn ($page) => $page->where('gatewayConfigured', false)->where('senderNames', []));
+    }
+
     private function fakeSenderNames(): void
     {
         Http::fake([

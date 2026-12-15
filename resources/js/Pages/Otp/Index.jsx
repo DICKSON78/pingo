@@ -9,7 +9,7 @@ import TextInput from '@/Components/TextInput';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm } from '@inertiajs/react';
 
-export default function OtpIndex({ requests, senderNames }) {
+export default function OtpIndex({ requests, senderNames, gatewayConfigured }) {
     const sendForm = useForm({ phone_number: '', channel: 'sms', brand_name: 'Pingo', sender_name: senderNames?.[0] ?? '', email_address: '' });
     const verifyForm = useForm({ code: '', phone_number: '' });
 
@@ -62,6 +62,12 @@ export default function OtpIndex({ requests, senderNames }) {
                                         <option value="">System sender (free)</option>
                                         {senderNames.map((name) => <option key={name} value={name}>{name}</option>)}
                                     </select>
+                                    {!gatewayConfigured && (
+                                        <div className="notice error">
+                                            <Icon name="WarningCircle" size={16} />
+                                            <span>SMS provider is not configured. Set your SMS provider API key in .env to load sender names.</span>
+                                        </div>
+                                    )}
                                     <InputError message={sendForm.errors.sender_name} />
                                 </div>
                             </div>

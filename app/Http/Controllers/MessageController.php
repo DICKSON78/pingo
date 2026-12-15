@@ -8,6 +8,7 @@ use App\Exceptions\InsufficientCreditsException;
 use App\Http\Requests\StoreMessageRequest;
 use App\Models\Message;
 use App\Models\WhatsappTemplate;
+use App\Services\Textify\TextifyClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -32,7 +33,7 @@ class MessageController extends Controller
     /**
      * Show the compose form and its recipient options.
      */
-    public function create(Request $request, AllowedSenderNames $allowedSenderNames): Response
+    public function create(Request $request, AllowedSenderNames $allowedSenderNames, TextifyClient $client): Response
     {
         return Inertia::render('Messages/Create', [
             'contacts' => $request->user()->contacts()
@@ -46,6 +47,7 @@ class MessageController extends Controller
                 ->orderBy('name')
                 ->get(['id', 'name', 'template_id', 'params_count', 'preview']),
             'senderNames' => $allowedSenderNames->for($request->user()),
+            'gatewayConfigured' => $client->isConfigured(),
             'credits' => $request->user()->credits,
         ]);
     }

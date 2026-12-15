@@ -14,11 +14,12 @@ use Inertia\Response;
 
 class OtpController extends Controller
 {
-    public function index(Request $request, AllowedSenderNames $allowedSenderNames): Response
+    public function index(Request $request, AllowedSenderNames $allowedSenderNames, TextifyClient $client): Response
     {
         return Inertia::render('Otp/Index', [
             'requests' => $request->user()->otpRequests()->latest()->paginate(10),
             'senderNames' => $allowedSenderNames->names($request->user()),
+            'gatewayConfigured' => $client->isConfigured(),
         ]);
     }
 
