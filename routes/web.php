@@ -78,6 +78,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/transactions', [CreditTransactionController::class, 'index'])->name('transactions.index');
     Route::post('/credits/packages', [SmsPurchaseController::class, 'store'])->name('credits.packages.store');
     Route::post('/credits/purchases/{purchase}/check', [SmsPurchaseController::class, 'check'])->name('credits.purchases.check');
+    Route::post('/credits/purchases/{purchase}/cancel', [SmsPurchaseController::class, 'cancel'])->name('credits.purchases.cancel');
 
     Route::middleware('can:access-admin')->prefix('/admin')->name('admin.')->group(function () {
         Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');

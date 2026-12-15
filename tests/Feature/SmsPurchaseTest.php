@@ -157,6 +157,103 @@ class SmsPurchaseTest extends TestCase
         $this->assertSame(100, $user->fresh()->credits);
     }
 
+    public function test_user_can_cancel_a_pending_purchase(): void
+    {
+        config()->set('services.textify.api_key', 'test-key');
+
+        $user = User::factory()->create();
+        $user->forceFill(['credits' => 0])->save();
+
+        $purchase = SmsPurchase::factory()->for($user)->create([
+            'provider_purchase_id' => 'purchase-cancel',
+            'quantity' => 100,
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('credits.purchases.cancel', $purchase))
+            ->assertRedirect()
+            ->assertSessionHas('flash', ['type' => 'success', 'message' => 'Order canceled. No payment was taken.']);
+
+        $this->assertSame(0, $user->fresh()->credits);
+        $this->assertDatabaseHas('sms_purchases', [
+            'id' => $purchase->id,
+            'status' => 'canceled',
+            'failure_reason' => 'Canceled by customer.',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('credits.purchases.cancel', $purchase))
+            ->assertRedirect();
+
+        $this->assertSame('canceled', $purchase->fresh()->status->value);
+    }
+
+    public function test_checking_a_canceled_payment_marks_it_canceled(): void
+    {
+        config()->set('services.textify.api_key', 'test-key');
+
+        $user = User::factory()->create();
+        $user->forceFill(['credits' => 0])->save();
+
+        $purchase = SmsPurchase::factory()->for($user)->create([
+            'provider_purchase_id' => 'purchase-provider-cancel',
+            'quantity' => 100,
+            'status' => 'pending',
+        ]);
+
+        Http::fake([
+            '*/purchases/status' => Http::response([
+                'success' => false,
+                'message' => 'payment canceled',
+            ], 400),
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('credits.purchases.check', $purchase))
+            ->assertRedirect()
+            ->assertSessionHas('flash', ['type' => 'error', 'message' => 'Payment canceled. No credits were added.']);
+
+        $this->assertSame(0, $user->fresh()->credits);
+        $this->assertDatabaseHas('sms_purchases', [
+            'id' => $purchase->id,
+            'status' => 'canceled',
+            'failure_reason' => 'payment canceled',
+        ]);
+    }
+
+    public function test_checking_a_still_pending_payment_tells_the_user_to_approve_the_prompt(): void
+    {
+        config()->set('services.textify.api_key', 'test-key');
+
+        $user = User::factory()->create();
+        $user->forceFill(['credits' => 0])->save();
+
+        $purchase = SmsPurchase::factory()->for($user)->create([
+            'provider_purchase_id' => 'purchase-pending',
+            'quantity' => 100,
+            'status' => 'pending',
+        ]);
+
+        Http::fake([
+            '*/purchases/status' => Http::response([
+                'success' => false,
+                'message' => 'purchase status is still pending',
+            ], 400),
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('credits.purchases.check', $purchase))
+            ->assertRedirect()
+            ->assertSessionHas('flash', [
+                'type' => 'success',
+                'message' => 'Payment is still pending on your phone. Approve the USSD prompt, then check again.',
+            ]);
+
+        $this->assertSame(0, $user->fresh()->credits);
+        $this->assertSame('pending', $purchase->fresh()->status->value);
+    }
+
     public function test_checking_a_failed_payment_marks_the_purchase_failed_without_crediting(): void
     {
         config()->set('services.textify.api_key', 'test-key');

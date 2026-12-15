@@ -80,9 +80,33 @@ class SmsPurchaseController extends Controller
             return back()->with('flash', ['type' => 'success', 'message' => 'This purchase is already paid.']);
         }
 
+        if ($purchase->status === PurchaseStatus::Canceled) {
+            return back()->with('flash', ['type' => 'info', 'message' => 'This purchase was canceled. No payment was taken.']);
+        }
+
+        if ($purchase->status === PurchaseStatus::Failed) {
+            return back()->with('flash', ['type' => 'error', 'message' => 'This payment failed at the provider. No credits were added.']);
+        }
+
         try {
             $status = $client->purchaseStatus((string) $purchase->provider_purchase_id);
         } catch (TextifyException $exception) {
+            if (str_contains(mb_strtolower($exception->getMessage()), 'pending')) {
+                return back()->with('flash', [
+                    'type' => 'success',
+                    'message' => 'Payment is still pending on your phone. Approve the USSD prompt, then check again.',
+                ]);
+            }
+
+            if ($this->isPaymentCanceled($exception)) {
+                $purchase->update([
+                    'status' => PurchaseStatus::Canceled,
+                    'failure_reason' => $exception->getMessage(),
+                ]);
+
+                return back()->with('flash', ['type' => 'error', 'message' => 'Payment canceled. No credits were added.']);
+            }
+
             if ($this->isPaymentFailure($exception)) {
                 $purchase->update([
                     'status' => PurchaseStatus::Failed,
@@ -93,6 +117,15 @@ class SmsPurchaseController extends Controller
             }
 
             return back()->with('flash', ['type' => 'error', 'message' => $exception->getMessage()]);
+        }
+
+        if (in_array($status['status'] ?? null, ['canceled', 'cancelled'], true)) {
+            $purchase->update([
+                'status' => PurchaseStatus::Canceled,
+                'failure_reason' => 'Payment canceled at the provider.',
+            ]);
+
+            return back()->with('flash', ['type' => 'error', 'message' => 'Payment canceled. No credits were added.']);
         }
 
         if (($status['status'] ?? null) === 'failed') {
@@ -117,6 +150,38 @@ class SmsPurchaseController extends Controller
             'type' => 'success',
             'message' => 'Payment is still pending on your phone. Approve the USSD prompt, then check again.',
         ]);
+    }
+
+    /**
+     * Cancel a pending order the customer no longer wants to pay for.
+     */
+    public function cancel(SmsPurchase $purchase): RedirectResponse
+    {
+        if ($purchase->status === PurchaseStatus::Paid) {
+            return back()->with('flash', ['type' => 'success', 'message' => 'This purchase is already paid.']);
+        }
+
+        if ($purchase->status !== PurchaseStatus::Canceled) {
+            $purchase->update([
+                'status' => PurchaseStatus::Canceled,
+                'failure_reason' => 'Canceled by customer.',
+            ]);
+        }
+
+        return back()->with('flash', ['type' => 'success', 'message' => 'Order canceled. No payment was taken.']);
+    }
+
+    /**
+     * Whether the customer canceled the payment at the provider.
+     */
+    private function isPaymentCanceled(TextifyException $exception): bool
+    {
+        $status = $exception->status;
+
+        return $status !== null
+            && $status >= 400
+            && $status < 500
+            && str_contains(mb_strtolower($exception->getMessage()), 'cancel');
     }
 
     /**

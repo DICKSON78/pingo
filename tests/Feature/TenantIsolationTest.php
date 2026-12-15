@@ -236,6 +236,13 @@ class TenantIsolationTest extends TestCase
                         'is_disabled' => false,
                         'users' => ['cust-other'],
                     ],
+                    [
+                        'id' => 'sn-3',
+                        'name' => 'Mauzo Plus',
+                        'status' => 'approved',
+                        'is_disabled' => false,
+                        'users' => [],
+                    ],
                 ]],
             ]),
         ]);

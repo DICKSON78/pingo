@@ -43,7 +43,7 @@ final class AllowedSenderNames
         return collect($senderNames)
             ->filter(fn (array $item): bool => ($item['status'] ?? null) === 'approved'
                 && ! ($item['is_disabled'] ?? false)
-                && ($item['name'] ?? null) !== 'Textify'
+                && ! in_array(mb_strtolower((string) ($item['name'] ?? '')), ['textify', 'mauzo plus'], true)
                 && $this->isAssignedTo($item, $customerId))
             ->map(fn (array $item): array => [
                 'id' => (string) ($item['id'] ?? ''),

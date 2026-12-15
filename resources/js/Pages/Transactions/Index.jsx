@@ -116,7 +116,13 @@ export default function TransactionsIndex({ transactions, credits, packages, pur
     const rows = transactions.data;
     const topUps = rows.reduce((total, row) => total + Math.max(0, row.amount), 0);
     const spent = rows.reduce((total, row) => total + Math.max(0, -row.amount), 0);
-    const pendingPurchases = (purchases ?? []).filter((item) => item.status === 'pending');
+    const recentPurchases = purchases ?? [];
+    const statusBadge = (status) => ({
+        pending: 'badge-warning',
+        paid: 'badge-success',
+        failed: 'badge-danger',
+        canceled: 'badge-gray',
+    }[status] ?? 'badge-gray');
 
     return (
         <AuthenticatedLayout>
@@ -336,16 +342,16 @@ export default function TransactionsIndex({ transactions, credits, packages, pur
                     </div>
                 </section>
 
-                {pendingPurchases.length > 0 && (
+                {recentPurchases.length > 0 && (
                     <section className="card">
                         <div className="card-header">
                             <h3 className="card-title">
                                 <span className="icon-tile amber"><Icon name="Bell" size={18} /></span>
-                                Pending purchases
+                                Recent orders
                             </h3>
                         </div>
                         <div className="pocket-pending-list">
-                            {pendingPurchases.map((purchase) => (
+                            {recentPurchases.map((purchase) => (
                                 <div key={purchase.id} className="pocket-pending-row">
                                     <div className="pocket-pending-main">
                                         <Icon name="Phone" size={18} />
@@ -354,7 +360,9 @@ export default function TransactionsIndex({ transactions, credits, packages, pur
                                             <span>
                                                 {Number(purchase.quantity).toLocaleString()} SMS ·{' '}
                                                 {Number(purchase.amount).toLocaleString()} TZS ·{' '}
-                                                {purchase.customer_phone_number ?? 'Awaiting payment confirmation'}
+                                                {purchase.status === 'canceled'
+                                                    ? (purchase.failure_reason ?? 'Payment canceled')
+                                                    : (purchase.customer_phone_number ?? 'Awaiting payment confirmation')}
                                             </span>
                                             {purchase.is_own_account && (
                                                 <span className="badge badge-info">Your account · no reseller margin</span>
@@ -362,14 +370,29 @@ export default function TransactionsIndex({ transactions, credits, packages, pur
                                         </div>
                                     </div>
                                     <div className="pocket-pending-actions">
-                                        <span className="badge badge-warning">Pending</span>
-                                        <button
-                                            type="button"
-                                            className="btn-outline btn-xs"
-                                            onClick={() => router.post(route('credits.purchases.check', purchase.id), {}, { preserveScroll: true })}
-                                        >
-                                            Check payment
-                                        </button>
+                                        <span className={`badge ${statusBadge(purchase.status)}`}>{purchase.status}</span>
+                                        {purchase.status === 'pending' && (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    className="btn-outline btn-xs"
+                                                    onClick={() => router.post(route('credits.purchases.check', purchase.id), {}, { preserveScroll: true })}
+                                                >
+                                                    Check payment
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="btn-outline btn-xs"
+                                                    onClick={() => {
+                                                        if (window.confirm('Cancel this order? No payment will be taken.')) {
+                                                            router.post(route('credits.purchases.cancel', purchase.id), {}, { preserveScroll: true });
+                                                        }
+                                                    }}
+                                                >
+                                                    Cancel order
+                                                </button>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                             ))}

@@ -59,6 +59,37 @@ class TextifyWebhookTest extends TestCase
         $this->assertDatabaseCount('textify_webhook_events', 1);
     }
 
+    public function test_canceled_webhook_marks_the_purchase_canceled_without_crediting(): void
+    {
+        config()->set('services.textify.webhook_secret', 'test-secret');
+
+        $user = User::factory()->create();
+        $user->forceFill(['credits' => 0])->save();
+
+        $purchase = SmsPurchase::factory()->for($user)->create([
+            'provider_purchase_id' => 'purchase-cxl',
+            'quantity' => 500,
+            'status' => 'pending',
+        ]);
+
+        $raw = json_encode([
+            'entity' => 'purchases',
+            'id' => 'purchase-cxl',
+            'status' => 'canceled',
+            'event_id' => 'event-cxl',
+        ]);
+        $timestamp = (string) time();
+        $signature = hash_hmac('sha256', $timestamp.'.'.$raw, 'test-secret');
+
+        $this->callWebhook($raw, $timestamp, $signature, 'event-cxl')->assertOk();
+
+        $this->assertSame(0, $user->fresh()->credits);
+        $this->assertDatabaseHas('sms_purchases', [
+            'id' => $purchase->id,
+            'status' => 'canceled',
+        ]);
+    }
+
     public function test_rejects_an_invalid_signature(): void
     {
         config()->set('services.textify.webhook_secret', 'test-secret');

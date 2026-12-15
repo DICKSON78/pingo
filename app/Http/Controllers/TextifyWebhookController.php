@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\ConfirmSmsPurchase;
 use App\Models\SmsPurchase;
 use App\Models\TextifyWebhookEvent;
+use App\PurchaseStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -43,11 +44,20 @@ class TextifyWebhookController extends Controller
             }
         }
 
-        if ($entity === 'purchases' && ($payload['status'] ?? null) === 'paid') {
+        if ($entity === 'purchases') {
             $purchase = SmsPurchase::where('provider_purchase_id', (string) ($payload['id'] ?? ''))->first();
 
-            if ($purchase !== null) {
+            if ($purchase !== null && ($payload['status'] ?? null) === 'paid') {
                 app(ConfirmSmsPurchase::class)->handle($purchase);
+            }
+
+            if ($purchase !== null
+                && $purchase->status === PurchaseStatus::Pending
+                && in_array($payload['status'] ?? null, ['canceled', 'cancelled'], true)) {
+                $purchase->update([
+                    'status' => PurchaseStatus::Canceled,
+                    'failure_reason' => 'Payment canceled at the provider.',
+                ]);
             }
         }
 
