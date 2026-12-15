@@ -91,6 +91,7 @@ class TenantIsolationTest extends TestCase
     public function test_user_only_sees_sender_names_assigned_to_their_customer_id(): void
     {
         Cache::flush();
+        config()->set('services.textify.api_key', 'test-key');
         $this->fakeSenderNames();
         $user = User::factory()->create();
         $user->forceFill(['provider_customer_id' => 'cust-owner'])->save();
