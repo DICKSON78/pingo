@@ -75,7 +75,7 @@ export default function AuthenticatedLayout({ children }) {
                 } catch {
                     // Storage may be unavailable in private browsing.
                 }
-                window.location.replace('/');
+                window.location.replace(route('login'));
             },
         });
     }, []);
@@ -106,7 +106,7 @@ export default function AuthenticatedLayout({ children }) {
 
         const onStorage = (event) => {
             if (event.key === LOGOUT_KEY) {
-                window.location.replace('/');
+                window.location.replace(route('login'));
             }
 
             if (event.key === ACTIVITY_KEY) {

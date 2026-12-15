@@ -73,6 +73,33 @@ class GoogleAuthControllerTest extends TestCase
             'email' => 'jane@example.com',
             'name' => 'Jane Doe',
         ]);
+        $this->assertNotNull(User::firstWhere('email', 'jane@example.com')->email_verified_at);
+    }
+
+    public function test_redirect_moves_to_callback_host_before_contacting_google(): void
+    {
+        $this->configureGoogle();
+
+        $response = $this->get('http://127.0.0.1/auth/google');
+
+        $response->assertRedirect(config('app.url').'/auth/google');
+    }
+
+    public function test_callback_rejects_unverified_google_email(): void
+    {
+        $this->configureGoogle();
+        $user = User::factory()->create(['email' => 'jane@example.com']);
+        $this->fakeGoogleUser(SocialiteUser::fake([
+            'email' => 'jane@example.com',
+            'email_verified' => false,
+        ]));
+
+        $response = $this->get('/auth/google/callback');
+
+        $response->assertRedirect(route('login'));
+        $response->assertSessionHasErrors('email');
+        $this->assertGuest();
+        $this->assertNotSame($user->id, auth()->id());
     }
 
     public function test_callback_reuses_existing_user_with_matching_email(): void
@@ -127,6 +154,7 @@ class GoogleAuthControllerTest extends TestCase
         config([
             'services.google.client_id' => 'test-client-id',
             'services.google.client_secret' => 'test-client-secret',
+            'services.google.redirect' => config('app.url').'/auth/google/callback',
         ]);
     }
 

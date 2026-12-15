@@ -18,12 +18,18 @@ class GoogleAuthController extends Controller
     /**
      * Send the user to Google for authentication.
      */
-    public function redirect(): RedirectResponse
+    public function redirect(Request $request): RedirectResponse
     {
         if (! $this->googleIsConfigured()) {
             return redirect()->route('login')->withErrors([
                 'email' => 'Google sign-in is not configured yet.',
             ]);
+        }
+
+        $callbackHost = $this->callbackHost();
+
+        if ($callbackHost !== null && $callbackHost['host'] !== $request->getHttpHost()) {
+            return redirect()->away($callbackHost['root'].$request->getRequestUri());
         }
 
         return Socialite::driver('google')->redirect();
@@ -42,7 +48,9 @@ class GoogleAuthController extends Controller
 
         try {
             $googleUser = Socialite::driver('google')->user();
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            report($exception);
+
             return redirect()->route('login')->withErrors([
                 'email' => 'Google sign-in failed. Please try again.',
             ]);
@@ -53,6 +61,12 @@ class GoogleAuthController extends Controller
         if ($email === '') {
             return redirect()->route('login')->withErrors([
                 'email' => 'Google did not return an email address. Please try again.',
+            ]);
+        }
+
+        if (in_array(data_get($googleUser->getRaw(), 'email_verified'), [false, 'false'], true)) {
+            return redirect()->route('login')->withErrors([
+                'email' => 'Your Google email address is not verified. Please verify it with Google and try again.',
             ]);
         }
 
@@ -68,11 +82,36 @@ class GoogleAuthController extends Controller
             event(new Registered($user));
         }
 
+        if ($user->email_verified_at === null) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
+
         Auth::login($user);
 
         $request->session()->regenerate();
 
         return redirect()->intended(route('dashboard', absolute: false));
+    }
+
+    /**
+     * The host Google sends users back to, when the callback is an absolute URL.
+     *
+     * Sign-in must start on this same host, otherwise the session cookie that
+     * holds the OAuth state is not sent with the callback and sign-in fails.
+     *
+     * @return array{host: string, root: string}|null
+     */
+    private function callbackHost(): ?array
+    {
+        $parts = parse_url((string) config('services.google.redirect'));
+
+        if (! isset($parts['scheme'], $parts['host'])) {
+            return null;
+        }
+
+        $host = $parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
+
+        return ['host' => $host, 'root' => $parts['scheme'].'://'.$host];
     }
 
     /**

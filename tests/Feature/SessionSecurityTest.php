@@ -30,7 +30,7 @@ class SessionSecurityTest extends TestCase
 
         $response = $this->actingAs($user)
             ->post('/logout')
-            ->assertRedirect('/');
+            ->assertRedirect(route('login'));
 
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
     }
@@ -50,7 +50,7 @@ class SessionSecurityTest extends TestCase
         $user = User::factory()->create();
         $plainToken = $user->createToken('Integration')->plainTextToken;
 
-        $this->actingAs($user)->post('/logout')->assertRedirect('/');
+        $this->actingAs($user)->post('/logout')->assertRedirect(route('login'));
 
         $this->withToken($plainToken)->getJson('/api/v1/me')->assertUnauthorized();
     }
