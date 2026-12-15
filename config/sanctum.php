@@ -35,9 +35,12 @@ return [
     | are able to authenticate the request, Sanctum will use the bearer
     | token that's present on an incoming request for authentication.
     |
+    | Pingo's API is token-only: browser sessions never authenticate API calls,
+    | so the 5-minute web idle timeout and logout cannot affect integrations.
+    |
     */
 
-    'guard' => ['web'],
+    'guard' => [],
 
     /*
     |--------------------------------------------------------------------------
@@ -65,7 +68,19 @@ return [
     |
     */
 
-    'token_prefix' => env('SANCTUM_TOKEN_PREFIX', ''),
+    'token_prefix' => env('SANCTUM_TOKEN_PREFIX', 'pingo_'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Rotation Grace Period
+    |--------------------------------------------------------------------------
+    |
+    | When a token is rotated, the old token keeps working for this many hours
+    | so integrations can switch to the new token without any downtime.
+    |
+    */
+
+    'rotation_grace_hours' => (int) env('SANCTUM_ROTATION_GRACE_HOURS', 24),
 
     /*
     |--------------------------------------------------------------------------

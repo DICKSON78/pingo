@@ -13,6 +13,9 @@ final class SendScheduledMessages implements ShouldQueue
 
     /**
      * Execute the job.
+     *
+     * Each campaign is claimed with a conditional update, so overlapping runs can never
+     * queue the same campaign twice.
      */
     public function handle(): void
     {
@@ -20,9 +23,13 @@ final class SendScheduledMessages implements ShouldQueue
             ->where('scheduled_at', '<=', now())
             ->chunkById(100, function ($messages) {
                 foreach ($messages as $message) {
-                    $message->update(['status' => MessageStatus::Queued]);
+                    $claimed = Message::whereKey($message->id)
+                        ->where('status', MessageStatus::Scheduled->value)
+                        ->update(['status' => MessageStatus::Queued->value, 'updated_at' => now()]);
 
-                    SendMessage::dispatch($message->id)->afterCommit();
+                    if ($claimed === 1) {
+                        SendMessage::dispatch($message->id);
+                    }
                 }
             });
     }

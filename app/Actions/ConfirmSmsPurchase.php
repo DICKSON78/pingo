@@ -29,6 +29,13 @@ final class ConfirmSmsPurchase
                 return;
             }
 
+            // The buyer deleted their account before paying: record the payment, with no wallet to credit.
+            if ($fresh->user === null) {
+                $fresh->update(['status' => PurchaseStatus::Paid, 'failure_reason' => 'Paid after the account was deleted; no credits were added.']);
+
+                return;
+            }
+
             $fresh->update(['status' => PurchaseStatus::Paid]);
 
             $this->creditService->credit(

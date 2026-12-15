@@ -21,7 +21,7 @@ class BusinessCapitalSeeder extends Seeder
         BusinessCapital::create([
             'user_id' => $admin->id,
             'amount' => 200000,
-            'note' => 'Initial capital for Textify SMS wallet',
+            'note' => 'Initial capital for Pingo SMS wallet',
         ]);
     }
 }

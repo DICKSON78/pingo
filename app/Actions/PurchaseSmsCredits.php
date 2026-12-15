@@ -12,7 +12,12 @@ final class PurchaseSmsCredits
     public function __construct(private readonly TextifyClient $client) {}
 
     /**
-     * Start a package purchase for one of the owner's customers.
+     * Start a mobile-money purchase of Pingo credits for one user.
+     *
+     * Pingo sends every message from its own provider account, so every purchase tops up
+     * that account and the credits land only in this user's Pingo wallet. Buying for a
+     * linked provider customer would put the SMS in their provider account, outside Pingo,
+     * while Pingo still sent their messages from the shared account.
      *
      * @throws TextifyException
      */
@@ -27,50 +32,36 @@ final class PurchaseSmsCredits
             throw new TextifyException('SMS provider is not configured. Add your API key first.');
         }
 
-        $customerId = $user->provider_customer_id;
-
-        if (blank($customerId)) {
-            try {
-                $customer = collect($this->client->customers($user->email))
-                    ->first(fn (array $item) => strcasecmp((string) ($item['email_address'] ?? ''), $user->email) === 0);
-                $customerId = is_array($customer) ? (string) $customer['id'] : null;
-            } catch (TextifyException) {
-                $customerId = null;
-            }
+        if (blank($customerPhoneNumber)) {
+            throw new TextifyException('Enter your mobile money number so the payment prompt can be sent.');
         }
 
-        $isOwnAccount = blank($customerId);
-
-        if ($isOwnAccount && blank($customerPhoneNumber)) {
-            throw new TextifyException('Enter your M-Pesa phone number so the payment prompt can be sent.');
-        }
-
-        $payload = [
+        $result = $this->client->purchase([
             'quantity' => $quantity,
             'amount' => $amount,
             'customer_name' => $user->name,
             'customer_email' => $user->email,
-        ];
+            'customer_phone_number' => $customerPhoneNumber,
+        ]);
 
-        if (! $isOwnAccount) {
-            $payload['user_id'] = $customerId;
+        $providerPurchaseId = trim((string) ($result['id'] ?? ''));
+
+        // Without the provider's id the payment could never be matched back to this user.
+        if ($providerPurchaseId === '') {
+            throw new TextifyException('The payment provider did not confirm this order. No payment was requested; please try again.');
         }
-
-        if (filled($customerPhoneNumber)) {
-            $payload['customer_phone_number'] = $customerPhoneNumber;
-        }
-
-        $result = $this->client->purchase($payload);
 
         return $user->smsPurchases()->create([
-            'provider_purchase_id' => (string) ($result['id'] ?? ''),
+            'buyer_name' => $user->name,
+            'buyer_email' => $user->email,
+            'provider_purchase_id' => $providerPurchaseId,
             'bundle_name' => $label,
             'quantity' => $quantity,
             'amount' => $amount,
             'status' => 'pending',
             'customer_phone_number' => $customerPhoneNumber,
             'reference' => $result['reference'] ?? null,
-            'is_own_account' => $isOwnAccount,
+            'is_own_account' => true,
         ]);
     }
 }

@@ -3,11 +3,13 @@
 namespace App\Http\Requests;
 
 use App\Actions\AllowedSenderNames;
+use App\Http\Requests\Concerns\HasMessageAudience;
 use App\Models\Contact;
 use App\Models\ContactList;
 use App\Models\Message;
 use App\Models\Template;
 use App\Models\WhatsappTemplate;
+use App\Rules\AllowedPhoneNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -15,6 +17,8 @@ use Illuminate\Validation\Validator;
 
 class StoreMessageRequest extends FormRequest
 {
+    use HasMessageAudience;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -36,12 +40,15 @@ class StoreMessageRequest extends FormRequest
             'sender_name' => ['nullable', 'string', 'max:255', Rule::in(app(AllowedSenderNames::class)->names($this->user()))],
             'whatsapp_template_id' => ['nullable', 'integer', 'exists:whatsapp_templates,id'],
             'template_params' => ['nullable', 'string', 'max:1000'],
+            'all_contacts' => ['sometimes', 'boolean'],
             'contacts' => ['sometimes', 'array'],
-            'contacts.*' => ['integer', 'exists:contacts,id'],
+            'contacts.*' => ['integer'],
+            'excluded_contacts' => ['sometimes', 'array'],
+            'excluded_contacts.*' => ['integer'],
             'contact_lists' => ['sometimes', 'array'],
-            'contact_lists.*' => ['integer', 'exists:contact_lists,id'],
-            'phone_numbers' => ['sometimes', 'array'],
-            'phone_numbers.*' => ['string', 'regex:/^\+?\d{9,15}$/'],
+            'contact_lists.*' => ['integer'],
+            'phone_numbers' => ['sometimes', 'array', 'max:10000'],
+            'phone_numbers.*' => ['string', new AllowedPhoneNumber],
             'template_id' => ['nullable', 'integer', 'exists:templates,id'],
             'scheduled_at' => ['nullable', 'date', 'after:now'],
         ];
@@ -64,7 +71,7 @@ class StoreMessageRequest extends FormRequest
                 $contactLists = $this->array('contact_lists');
                 $phoneNumbers = array_filter($this->array('phone_numbers'));
 
-                if ($contacts === [] && $contactLists === [] && $phoneNumbers === []) {
+                if (! $this->boolean('all_contacts') && $contacts === [] && $contactLists === [] && $phoneNumbers === []) {
                     $validator->errors()->add('recipients', 'Select at least one contact, list, or phone number.');
                 }
 

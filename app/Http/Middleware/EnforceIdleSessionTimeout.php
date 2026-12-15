@@ -26,7 +26,6 @@ class EnforceIdleSessionTimeout
         $now = now()->getTimestamp();
 
         if ($lastActivity > 0 && $now - $lastActivity > $idleLimit) {
-            $guard->user()?->tokens()->delete();
             $guard->logout();
 
             $request->session()->invalidate();

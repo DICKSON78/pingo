@@ -7,8 +7,23 @@ use App\Services\Textify\TextifyClient;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Cache;
 
+use function Illuminate\Support\defer;
+
 final class AllowedSenderNames
 {
+    public const CACHE_KEY = 'textify.sender_names';
+
+    /**
+     * How long the provider's list counts as fresh. Older lists are still served at once
+     * and refreshed after the response, so no page waits on the provider.
+     */
+    private const FRESH_SECONDS = 600;
+
+    /**
+     * How long a list may be kept at all; after this it is fetched before responding.
+     */
+    private const KEEP_SECONDS = 86400;
+
     public function __construct(private readonly TextifyClient $client) {}
 
     /**
@@ -23,15 +38,7 @@ final class AllowedSenderNames
         }
 
         try {
-            $senderNames = Cache::get('textify.sender_names');
-
-            if (! is_array($senderNames) || $senderNames === []) {
-                $senderNames = $this->client->senderNames();
-
-                if ($senderNames !== []) {
-                    Cache::put('textify.sender_names', $senderNames, now()->addMinutes(10));
-                }
-            }
+            $senderNames = $this->all();
         } catch (TextifyException $exception) {
             report($exception);
 
@@ -51,6 +58,52 @@ final class AllowedSenderNames
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * Every sender name on the provider account, served from cache (stale-while-revalidate).
+     *
+     * An empty list is never cached, so a newly approved sender name shows up on the next request.
+     *
+     * @return array<int, array<string, mixed>>
+     *
+     * @throws TextifyException
+     */
+    public function all(): array
+    {
+        $cached = Cache::get(self::CACHE_KEY);
+
+        if (is_array($cached) && is_array($cached['names'] ?? null) && $cached['names'] !== []) {
+            if ((int) ($cached['fetched_at'] ?? 0) < now()->getTimestamp() - self::FRESH_SECONDS) {
+                defer(function (): void {
+                    try {
+                        $this->refresh();
+                    } catch (TextifyException $exception) {
+                        report($exception);
+                    }
+                }, 'refresh-sender-names');
+            }
+
+            return $cached['names'];
+        }
+
+        return $this->refresh();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     *
+     * @throws TextifyException
+     */
+    private function refresh(): array
+    {
+        $senderNames = $this->client->senderNames();
+
+        if ($senderNames !== []) {
+            Cache::put(self::CACHE_KEY, ['names' => $senderNames, 'fetched_at' => now()->getTimestamp()], self::KEEP_SECONDS);
+        }
+
+        return $senderNames;
     }
 
     /**

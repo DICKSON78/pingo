@@ -16,11 +16,15 @@ class AuthenticatedSessionController extends Controller
     /**
      * Display the login view.
      */
-    public function create(): Response
+    public function create(Request $request): Response
     {
+        $idleMinutes = max(1, (int) config('session.idle_timeout_minutes', 5));
+
         return Inertia::render('Auth/Login', [
             'canResetPassword' => Route::has('password.request'),
-            'status' => session('status'),
+            'status' => session('status') ?? ($request->boolean('timeout')
+                ? "Your session ended after {$idleMinutes} minutes of inactivity. Please sign in again."
+                : null),
         ]);
     }
 
@@ -41,8 +45,6 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
-        $request->user()?->tokens()->delete();
-
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();

@@ -13,19 +13,27 @@ Route::get('/ping', fn () => response()->json(['ok' => true, 'service' => 'Pingo
 Route::middleware(['auth:sanctum', 'throttle:api'])
     ->prefix('v1')
     ->group(function () {
+        // Available to every valid token, so integrations can always run a health check.
         Route::get('/me', [MeController::class, 'show']);
         Route::get('/balance', [MeController::class, 'balance']);
-        Route::get('/credits/transactions', [CreditController::class, 'index']);
 
-        Route::get('/messages', [MessageController::class, 'index']);
-        Route::post('/messages', [MessageController::class, 'store']);
-        Route::get('/messages/{message}', [MessageController::class, 'show']);
+        Route::middleware('abilities:reports:read')->group(function () {
+            Route::get('/credits/transactions', [CreditController::class, 'index']);
+            Route::get('/messages', [MessageController::class, 'index']);
+            Route::get('/messages/{message}', [MessageController::class, 'show']);
+        });
 
-        Route::post('/otp/send', [OtpController::class, 'send']);
-        Route::post('/otp/verify', [OtpController::class, 'verify']);
+        Route::post('/messages', [MessageController::class, 'store'])->middleware('abilities:sms:send');
 
-        Route::get('/contacts', [ContactController::class, 'index']);
-        Route::post('/contacts', [ContactController::class, 'store']);
+        Route::middleware('abilities:otp:send')->group(function () {
+            Route::post('/otp/send', [OtpController::class, 'send'])->middleware('throttle:provider-actions');
+            Route::post('/otp/verify', [OtpController::class, 'verify'])->middleware('throttle:otp-verify');
+        });
 
-        Route::post('/voice/callouts', [VoiceController::class, 'store']);
+        Route::middleware('abilities:contacts:manage')->group(function () {
+            Route::get('/contacts', [ContactController::class, 'index']);
+            Route::post('/contacts', [ContactController::class, 'store']);
+        });
+
+        Route::post('/voice/callouts', [VoiceController::class, 'store'])->middleware(['abilities:voice:send', 'throttle:provider-actions']);
     });

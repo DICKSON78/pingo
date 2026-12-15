@@ -6,6 +6,7 @@ use App\Exceptions\TextifyException;
 use App\Models\Contact;
 use App\Models\User;
 use App\Services\Textify\TextifyClient;
+use App\Support\PhoneNumber;
 
 final class SyncTextifyContacts
 {
@@ -49,9 +50,9 @@ final class SyncTextifyContacts
                 continue;
             }
 
-            $phone = trim((string) ($contact['phone_number'] ?? ''));
+            $phone = PhoneNumber::forContact((string) ($contact['phone_number'] ?? ''));
 
-            if ($phone === '') {
+            if ($phone === null) {
                 $skipped++;
 
                 continue;

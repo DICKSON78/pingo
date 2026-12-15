@@ -84,8 +84,10 @@ class TenantIsolationTest extends TestCase
 
         $this->actingAs($user)
             ->get(route('voice.call-log.index'))
-            ->assertInertia(fn ($page) => $page->where('calls', fn ($calls): bool => count($calls) === 1
-                && $calls[0]['id'] === 'own-call'));
+            ->assertInertia(fn ($page) => $page
+                ->missing('calls')
+                ->loadDeferredProps(fn ($reload) => $reload->where('calls', fn ($calls): bool => count($calls) === 1
+                    && $calls[0]['id'] === 'own-call')));
     }
 
     public function test_user_only_sees_sender_names_assigned_to_their_customer_id(): void
@@ -115,7 +117,7 @@ class TenantIsolationTest extends TestCase
             'credits' => 10,
             'provider_customer_id' => 'cust-owner',
         ])->save();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['*']);
 
         $this->postJson('/api/v1/messages', [
             'channel' => 'sms',
@@ -142,7 +144,7 @@ class TenantIsolationTest extends TestCase
 
         $user = User::factory()->create();
         $user->forceFill(['provider_customer_id' => 'cust-owner'])->save();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['*']);
 
         $this->postJson('/api/v1/otp/send', [
             'phone_number' => '0712345678',
@@ -184,7 +186,7 @@ class TenantIsolationTest extends TestCase
             ->post(route('contacts.sync'))
             ->assertRedirect();
 
-        $this->assertDatabaseHas('contacts', ['user_id' => $user->id, 'phone_number' => '255711111111']);
+        $this->assertDatabaseHas('contacts', ['user_id' => $user->id, 'phone_number' => '+255711111111']);
         $this->assertDatabaseMissing('contacts', ['user_id' => $user->id, 'phone_number' => '255722222222']);
     }
 

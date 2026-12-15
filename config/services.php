@@ -40,6 +40,10 @@ return [
         'api_key' => env('TEXTIFY_API_KEY'),
         'sender_name' => env('TEXTIFY_SENDER_NAME', 'PINGO'),
         'webhook_secret' => env('TEXTIFY_WEBHOOK_SECRET'),
+        // Messages per send request. The provider accepts "thousands in a single request".
+        'batch_size' => (int) env('TEXTIFY_BATCH_SIZE', 500),
+        // Send requests per minute across all workers, to stay inside the provider's rate limits.
+        'requests_per_minute' => (int) env('TEXTIFY_REQUESTS_PER_MINUTE', 60),
     ],
 
     'google' => [

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\AllowedSenderNames;
 use App\Exceptions\TextifyException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AssignSenderNameRequest;
@@ -17,13 +18,13 @@ use Inertia\Response;
 
 class SenderNameController extends Controller
 {
-    public function index(Request $request, TextifyClient $client): Response
+    public function index(Request $request, AllowedSenderNames $allowedSenderNames): Response
     {
         $senderNames = [];
 
         if (! app()->runningUnitTests()) {
             try {
-                $senderNames = Cache::remember('textify.sender_names', now()->addMinutes(10), fn () => $client->senderNames());
+                $senderNames = $allowedSenderNames->all();
             } catch (TextifyException) {
                 $senderNames = [];
             }
@@ -52,7 +53,7 @@ class SenderNameController extends Controller
             return back()->with('flash', ['type' => 'error', 'message' => $exception->getMessage()])->withInput();
         }
 
-        Cache::forget('textify.sender_names');
+        Cache::forget(AllowedSenderNames::CACHE_KEY);
 
         return back()->with('flash', ['type' => 'success', 'message' => 'Sender name requested. Await provider approval.']);
     }
@@ -65,7 +66,7 @@ class SenderNameController extends Controller
             return back()->with('flash', ['type' => 'error', 'message' => $exception->getMessage()]);
         }
 
-        Cache::forget('textify.sender_names');
+        Cache::forget(AllowedSenderNames::CACHE_KEY);
 
         return back()->with('flash', ['type' => 'success', 'message' => 'Sender name updated.']);
     }
@@ -78,7 +79,7 @@ class SenderNameController extends Controller
             return back()->with('flash', ['type' => 'error', 'message' => $exception->getMessage()]);
         }
 
-        Cache::forget('textify.sender_names');
+        Cache::forget(AllowedSenderNames::CACHE_KEY);
 
         return back()->with('flash', ['type' => 'success', 'message' => 'Assigned users updated.']);
     }
@@ -91,7 +92,7 @@ class SenderNameController extends Controller
             return back()->with('flash', ['type' => 'error', 'message' => $exception->getMessage()]);
         }
 
-        Cache::forget('textify.sender_names');
+        Cache::forget(AllowedSenderNames::CACHE_KEY);
 
         return back()->with('flash', ['type' => 'success', 'message' => 'Sender name deleted.']);
     }

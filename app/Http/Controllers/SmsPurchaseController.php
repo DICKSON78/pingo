@@ -58,13 +58,11 @@ class SmsPurchaseController extends Controller
                 ->withInput();
         }
 
-        $promptMessage = filled($purchase->customer_phone_number)
-            ? " USSD prompt sent to {$purchase->customer_phone_number}."
-            : '';
+        $amount = number_format((float) $purchase->amount);
 
         return back()->with('flash', [
             'type' => 'success',
-            'message' => "Package ordered: {$purchase->quantity} SMS credits.{$promptMessage} Your balance is updated once payment is confirmed.",
+            'message' => "Order placed: {$purchase->quantity} SMS for TSh {$amount}. A mobile money payment prompt for TSh {$amount} was sent to {$purchase->customer_phone_number}. Your credits are added once you approve it.",
         ]);
     }
 

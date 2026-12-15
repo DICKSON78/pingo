@@ -10,7 +10,11 @@ final class SmsPricing
     public const MIN_AMOUNT = 1000;
 
     /**
-     * Resolve a TZS budget into a volume tier, quantity and exact total.
+     * Resolve a TZS budget into whole SMS at a volume tier's price.
+     *
+     * The quantity is rounded down and the total is exactly quantity x price, so the
+     * mobile-money prompt never asks for more than the customer typed: 1,000 TZS at
+     * 30 TZS each is 33 SMS for 990 TZS, never 34 SMS for 1,020 TZS.
      *
      * @return array{quantity: int, rate: float, total: float}|null
      */
@@ -29,9 +33,10 @@ final class SmsPricing
                 continue;
             }
 
-            $quantity = (int) ceil($amount / $rate);
+            // A tiny epsilon keeps 2500 / 25 at 100, not 99.999...
+            $quantity = (int) floor($amount / $rate + 1e-9);
 
-            if ($quantity >= $tier->min_quantity && ($tier->max_quantity === null || $quantity <= $tier->max_quantity)) {
+            if ($quantity >= 1 && $quantity >= $tier->min_quantity && ($tier->max_quantity === null || $quantity <= $tier->max_quantity)) {
                 return [
                     'quantity' => $quantity,
                     'rate' => $rate,

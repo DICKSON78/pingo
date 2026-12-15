@@ -2,90 +2,87 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\SettleVoiceCallout;
+use App\Actions\StartVoiceCallout;
+use App\BillableChannel;
+use App\Exceptions\InsufficientCreditsException;
 use App\Exceptions\TextifyException;
 use App\Http\Requests\StoreVoiceCalloutRequest;
 use App\Http\Requests\VoiceControlRequest;
+use App\Models\ChannelRate;
 use App\Models\VoiceCallout;
+use App\Services\Billing\Pricing;
 use App\Services\Textify\TextifyClient;
+use App\Support\PhoneNumber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class VoiceCalloutController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, Pricing $pricing): Response
     {
         return Inertia::render('Voice/Callouts', [
             'callouts' => $request->user()->voiceCallouts()->latest()->paginate(10),
-            'contacts' => $request->user()->contacts()->get(['id', 'name', 'phone_number']),
+            'contactsTotal' => $request->user()->contacts()->count(),
+            'pricing' => [
+                'metered' => $pricing->isMetered(),
+                'creditsPerBlock' => ChannelRate::creditsFor(BillableChannel::VoiceCall),
+                'blockSeconds' => ChannelRate::unitSecondsFor(BillableChannel::VoiceCall),
+            ],
         ]);
     }
 
-    public function quote(StoreVoiceCalloutRequest $request, TextifyClient $client): JsonResponse
+    public function quote(StoreVoiceCalloutRequest $request, Pricing $pricing): JsonResponse
     {
-        $people = $this->recipients($request)->count();
+        $recipients = $this->recipients($request);
+        $people = $recipients->count();
 
         if ($people === 0) {
-            return response()->json(['message' => 'Select at least one recipient.'], 422);
+            return response()->json(['message' => 'Select at least one recipient with a Tanzanian number.'], 422);
         }
 
-        try {
-            $estimate = $client->voiceQuote([
-                'people' => $people,
-                'longest_text' => min(5000, mb_strlen((string) $request->input('message')) + 60),
-                'offer_opt_out' => true,
-            ]);
-        } catch (TextifyException $exception) {
-            return response()->json(['message' => $exception->getMessage()], 422);
-        }
+        // Priced in the customer's credits only: the provider's wholesale price and the platform's balance stay private.
+        $longestVarsLength = (int) $recipients->max(fn (array $recipient): int => array_sum(array_map('mb_strlen', $recipient['vars'] ?? [])));
+        $creditsHeld = $people * $pricing->voiceCallReservePerRecipient($request->string('message')->toString().str_repeat(' ', $longestVarsLength));
 
-        return response()->json($estimate);
+        return response()->json([
+            'people' => $people,
+            'credits_held' => $creditsHeld,
+            'credits_available' => $request->user()->credits,
+            'can_afford' => $request->user()->credits >= $creditsHeld,
+        ]);
     }
 
-    public function store(StoreVoiceCalloutRequest $request, TextifyClient $client): RedirectResponse
+    public function store(StoreVoiceCalloutRequest $request, StartVoiceCallout $startVoiceCallout): RedirectResponse
     {
         $recipients = $this->recipients($request)->values()->all();
 
         if ($recipients === []) {
-            return back()->with('flash', ['type' => 'error', 'message' => 'Select at least one recipient.'])->withInput();
+            return back()->with('flash', ['type' => 'error', 'message' => 'Select at least one recipient with a Tanzanian number.'])->withInput();
         }
 
-        $reference = 'pingo-'.Str::uuid();
-
         try {
-            $result = $client->voiceSend([
-                'name' => $request->input('name'),
-                'language' => $request->input('language'),
-                'reference' => $reference,
-                'message' => $request->input('message'),
-                'offer_opt_out' => true,
-                'recipients' => $recipients,
-            ]);
-        } catch (TextifyException $exception) {
+            $callout = $startVoiceCallout->handle(
+                $request->user(),
+                $request->string('name')->toString(),
+                $request->string('language')->toString(),
+                $request->string('message')->toString(),
+                $recipients,
+            );
+        } catch (InsufficientCreditsException|TextifyException $exception) {
             return back()->with('flash', ['type' => 'error', 'message' => $exception->getMessage()])->withInput();
         }
 
-        $callOut = $result['call_out'] ?? [];
+        $held = $callout->credits_reserved > 0 ? " {$callout->credits_reserved} credit(s) are held; unused credits come back when it ends." : '';
 
-        $request->user()->voiceCallouts()->create([
-            'name' => $request->input('name'),
-            'language' => $request->input('language'),
-            'message' => $request->input('message'),
-            'reference' => $reference,
-            'callout_id' => $callOut['id'] ?? null,
-            'status' => $callOut['status'] ?? 'RUNNING',
-            'total' => $callOut['total'] ?? count($recipients),
-            'reserved' => $callOut['reserved'] ?? 0,
-        ]);
-
-        return back()->with('flash', ['type' => 'success', 'message' => 'Voice call-out started.']);
+        return back()->with('flash', ['type' => 'success', 'message' => "Voice call-out started.{$held}"]);
     }
 
-    public function refresh(Request $request, VoiceCallout $voiceCallout, TextifyClient $client): RedirectResponse
+    public function refresh(Request $request, VoiceCallout $voiceCallout, TextifyClient $client, SettleVoiceCallout $settleVoiceCallout): RedirectResponse
     {
         if (blank($voiceCallout->callout_id)) {
             return back()->with('flash', ['type' => 'error', 'message' => 'No provider call-out linked.']);
@@ -102,6 +99,14 @@ class VoiceCalloutController extends Controller
             'total' => $result['total'] ?? $voiceCallout->total,
             'reserved' => $result['reserved'] ?? $voiceCallout->reserved,
         ]);
+
+        if (in_array($voiceCallout->status, SettleVoiceCallout::FINAL_STATUSES, true)) {
+            try {
+                $settleVoiceCallout->handle($voiceCallout);
+            } catch (TextifyException $exception) {
+                return back()->with('flash', ['type' => 'error', 'message' => $exception->getMessage()]);
+            }
+        }
 
         return back()->with('flash', ['type' => 'success', 'message' => 'Call-out status updated.']);
     }
@@ -147,12 +152,16 @@ class VoiceCalloutController extends Controller
         $contacts = $user->contacts()->whereKey($request->array('contacts'))->get(['id', 'name', 'phone_number']);
 
         foreach ($contacts as $contact) {
-            $recipients->push(['to' => $contact->phone_number, 'vars' => ['name' => $contact->name]]);
+            $phoneNumber = PhoneNumber::normalizeAllowed((string) $contact->phone_number, config('billing.voice_country_codes'));
+
+            if ($phoneNumber !== null) {
+                $recipients->push(['to' => $phoneNumber, 'vars' => ['name' => $contact->name]]);
+            }
         }
 
         foreach ($request->array('phone_numbers') as $phoneNumber) {
             if (filled($phoneNumber)) {
-                $recipients->push(['to' => $phoneNumber, 'vars' => ['name' => 'Mteja']]);
+                $recipients->push(['to' => PhoneNumber::normalize($phoneNumber) ?? $phoneNumber, 'vars' => ['name' => 'Mteja']]);
             }
         }
 

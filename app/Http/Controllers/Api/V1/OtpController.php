@@ -2,46 +2,40 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\SendOtp;
+use App\Exceptions\InsufficientCreditsException;
+use App\Exceptions\OtpDestinationLimitException;
 use App\Exceptions\TextifyException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SendOtpApiRequest;
 use App\Http\Requests\VerifyOtpApiRequest;
 use App\Services\Textify\TextifyClient;
+use App\Support\PhoneNumber;
 use Illuminate\Http\JsonResponse;
 
 class OtpController extends Controller
 {
-    public function send(SendOtpApiRequest $request, TextifyClient $client): JsonResponse
+    public function send(SendOtpApiRequest $request, SendOtp $sendOtp): JsonResponse
     {
-        $payload = [
-            'phone_number' => $request->input('phone_number'),
-            'channel' => $request->input('channel', 'sms'),
-        ];
-
-        foreach (['brand_name', 'sender_name'] as $field) {
-            if (filled($request->input($field))) {
-                $payload[$field] = $request->input($field);
-            }
-        }
-
-        if ($payload['channel'] === 'whatsapp') {
-            $payload['whatsapp_source'] = 'default';
-        }
-
         try {
-            $client->sendOtp($payload);
+            $otpRequest = $sendOtp->handle($request->user(), $request->validated());
+        } catch (InsufficientCreditsException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+                'required' => $exception->required,
+                'available' => $exception->available,
+            ], 402);
+        } catch (OtpDestinationLimitException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 429, ['Retry-After' => $exception->retryAfterSeconds]);
         } catch (TextifyException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }
 
-        $request->user()->otpRequests()->create([
-            'phone_number' => $payload['phone_number'],
-            'channel' => $payload['channel'],
-            'brand_name' => $payload['brand_name'] ?? null,
-            'sender_name' => $payload['sender_name'] ?? null,
-        ]);
-
-        return response()->json(['data' => ['sent' => true, 'channel' => $payload['channel']]], 201);
+        return response()->json(['data' => [
+            'sent' => true,
+            'channel' => $otpRequest->channel,
+            'credits_charged' => $otpRequest->credits_charged,
+        ]], 201);
     }
 
     public function verify(VerifyOtpApiRequest $request, TextifyClient $client): JsonResponse
@@ -56,7 +50,10 @@ class OtpController extends Controller
         }
 
         $otpRequest = $request->user()->otpRequests()
-            ->where('phone_number', $request->input('phone_number'))
+            ->whereIn('phone_number', array_unique(array_filter([
+                $request->input('phone_number'),
+                PhoneNumber::normalize((string) $request->input('phone_number')),
+            ])))
             ->where('status', 'sent')
             ->latest()
             ->first();

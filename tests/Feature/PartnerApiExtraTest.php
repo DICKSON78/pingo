@@ -38,7 +38,7 @@ class PartnerApiExtraTest extends TestCase
             'user_id' => $user->id,
             'provider_contact_id' => 'textify-contact-1',
             'name' => 'Asha Mwalimu',
-            'phone_number' => '255750731387',
+            'phone_number' => '+255750731387',
         ]);
     }
 

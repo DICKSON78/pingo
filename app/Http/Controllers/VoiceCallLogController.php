@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\TextifyException;
+use App\Models\User;
 use App\Services\Textify\TextifyClient;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -13,6 +14,20 @@ class VoiceCallLogController extends Controller
     public function index(Request $request, TextifyClient $client): Response
     {
         $user = $request->user();
+
+        // The provider call can take a second or more, so the page renders first and the calls follow.
+        return Inertia::render('Voice/CallLog', [
+            'calls' => Inertia::defer(fn (): array => $this->callsFor($user, $client)),
+        ]);
+    }
+
+    /**
+     * The provider's call records that belong to this user.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function callsFor(User $user, TextifyClient $client): array
+    {
         $customerId = (string) ($user->provider_customer_id ?? '');
 
         try {
@@ -25,7 +40,7 @@ class VoiceCallLogController extends Controller
         $references = $callouts->pluck('reference')->filter()->map(fn ($value) => (string) $value)->all();
         $calloutIds = $callouts->pluck('callout_id')->filter()->map(fn ($value) => (string) $value)->all();
 
-        $calls = collect($calls)
+        return collect($calls)
             ->filter(function (array $call) use ($customerId, $references, $calloutIds): bool {
                 $callCustomerId = (string) (data_get($call, 'user_id')
                     ?? data_get($call, 'customer_id')
@@ -45,7 +60,5 @@ class VoiceCallLogController extends Controller
             })
             ->values()
             ->all();
-
-        return Inertia::render('Voice/CallLog', ['calls' => $calls]);
     }
 }

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\TopUpRequest;
 use App\Http\Requests\UpdateUserTextifyRequest;
 use App\Models\User;
+use App\Services\Billing\CreditBacking;
 use App\Services\CreditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,9 +32,19 @@ class UserController extends Controller
     /**
      * Add credits to a customer account.
      */
-    public function topUp(TopUpRequest $request, User $user, CreditService $creditService): RedirectResponse
+    public function topUp(TopUpRequest $request, User $user, CreditService $creditService, CreditBacking $backing): RedirectResponse
     {
         $amount = $request->integer('amount');
+
+        // A top-up must be backed by provider SMS no one owns, or it would be paid for with other users' credits.
+        $unallocated = $backing->unallocated(fresh: true);
+
+        if ($unallocated !== null && $amount > $unallocated) {
+            return back()->with('flash', [
+                'type' => 'error',
+                'message' => "Only {$unallocated} credit(s) in the provider account are not owned by anyone. Top up the provider account first, then add credits.",
+            ]);
+        }
 
         $creditService->credit(
             $user,

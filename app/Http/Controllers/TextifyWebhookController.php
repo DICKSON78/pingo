@@ -2,19 +2,25 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\AllowedSenderNames;
 use App\Actions\ConfirmSmsPurchase;
+use App\Jobs\ProcessProviderEvent;
 use App\Models\SmsPurchase;
 use App\Models\TextifyWebhookEvent;
 use App\PurchaseStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
 
 class TextifyWebhookController extends Controller
 {
     /**
-     * Handle a signed Textify purchase status callback.
+     * Event types processed on the queue after the provider has been answered.
+     */
+    private const QUEUED_ENTITIES = ['messages', 'voice-callouts', 'voice-otp'];
+
+    /**
+     * Handle a signed Textify callback: purchases, sender names, delivery reports and voice events.
      */
     public function purchase(Request $request): JsonResponse
     {
@@ -31,21 +37,34 @@ class TextifyWebhookController extends Controller
         }
 
         $entity = (string) ($payload['entity'] ?? 'unknown');
-        $eventId = (string) $request->header('X-Textify-Event-Id', '');
 
-        if ($eventId !== '') {
-            $event = TextifyWebhookEvent::firstOrCreate([
-                'event_id' => $eventId,
-                'entity' => $entity,
-            ]);
+        // Older provider accounts send no event id; then a hash of the event's content is the duplicate check.
+        $eventId = (string) ($request->header('X-Textify-Event-Id') ?: ($payload['event_id'] ?? ''));
+        $eventId = $eventId !== '' ? $eventId : 'hash:'.hash('sha256', $entity.'|'.($payload['id'] ?? '').'|'.($payload['status'] ?? '').'|'.($payload['created_at'] ?? $request->header('X-Textify-Timestamp', '')));
 
-            if (! $event->wasRecentlyCreated) {
-                return response()->json(['ok' => true, 'duplicate' => true]);
-            }
+        $event = TextifyWebhookEvent::firstOrCreate(
+            ['event_id' => mb_substr($eventId, 0, 255)],
+            ['entity' => $entity, 'payload' => $payload],
+        );
+
+        if (! $event->wasRecentlyCreated) {
+            return response()->json(['ok' => true, 'duplicate' => true]);
+        }
+
+        // Delivery reports and voice events can need provider lookups: answer at once and process on the queue.
+        if (in_array($entity, self::QUEUED_ENTITIES, true)) {
+            ProcessProviderEvent::dispatch($event->id);
+
+            return response()->json(['ok' => true]);
         }
 
         if ($entity === 'purchases') {
-            $purchase = SmsPurchase::where('provider_purchase_id', (string) ($payload['id'] ?? ''))->first();
+            $providerPurchaseId = trim((string) ($payload['id'] ?? ''));
+
+            // An event without an id must never match some other user's purchase.
+            $purchase = $providerPurchaseId === ''
+                ? null
+                : SmsPurchase::where('provider_purchase_id', $providerPurchaseId)->first();
 
             if ($purchase !== null && ($payload['status'] ?? null) === 'paid') {
                 app(ConfirmSmsPurchase::class)->handle($purchase);
@@ -62,11 +81,7 @@ class TextifyWebhookController extends Controller
         }
 
         if ($entity === 'sender-names') {
-            Cache::forget('textify.sender_names');
-        }
-
-        if ($entity === 'messages') {
-            Log::info('[Provider webhook] Message status update', $payload);
+            Cache::forget(AllowedSenderNames::CACHE_KEY);
         }
 
         return response()->json(['ok' => true]);

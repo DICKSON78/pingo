@@ -2,12 +2,16 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\NormalizesContactPhoneNumber;
+use App\Rules\AllowedPhoneNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreContactApiRequest extends FormRequest
 {
+    use NormalizesContactPhoneNumber;
+
     public function authorize(): bool
     {
         return $this->user() !== null;
@@ -21,7 +25,7 @@ class StoreContactApiRequest extends FormRequest
             'phone_number' => [
                 'required',
                 'string',
-                'regex:/^\+?\d{9,15}$/',
+                new AllowedPhoneNumber,
                 Rule::unique('contacts', 'phone_number')->where(fn ($query) => $query->where('user_id', $this->user()->id)),
             ],
         ];

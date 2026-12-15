@@ -9,11 +9,24 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['phone_number', 'language', 'call_id', 'status', 'result'])]
+#[Fillable(['phone_number', 'language', 'call_id', 'status', 'result', 'credits_charged', 'refunded_at'])]
 class VoiceOtp extends Model
 {
     /** @use HasFactory<VoiceOtpFactory> */
     use HasFactory;
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'credits_charged' => 'integer',
+            'refunded_at' => 'datetime',
+        ];
+    }
 
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo

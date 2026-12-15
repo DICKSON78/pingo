@@ -3,76 +3,75 @@
 namespace App\Http\Controllers\Admin;
 
 use App\CreditTransactionType;
-use App\Exceptions\TextifyException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreCapitalRequest;
 use App\Models\BusinessCapital;
 use App\Models\SmsPurchase;
 use App\PurchaseStatus;
-use App\Services\Textify\TextifyClient;
+use App\Services\Billing\CreditBacking;
+use App\Services\CreditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class CapitalController extends Controller
 {
     /**
-     * Display the owner's capital contributions.
+     * Display the owner's capital contributions and how the provider balance is shared out.
      */
-    public function index(Request $request, TextifyClient $client): Response
+    public function index(Request $request, CreditBacking $backing): Response
     {
-        $walletBalance = null;
-
-        if (! app()->runningUnitTests() && $client->isConfigured()) {
-            try {
-                $balance = Cache::remember('textify.balance', now()->addMinute(), fn () => $client->balance());
-                $walletBalance = (int) ($balance['sms_balance'] ?? 0);
-            } catch (TextifyException) {
-                $walletBalance = null;
-            }
-        }
+        $allocated = $backing->allocated();
+        $walletBalance = fn (): ?int => app()->runningUnitTests() ? null : $backing->providerBalance();
 
         return Inertia::render('Admin/Capital/Index', [
             'capitals' => BusinessCapital::with('user')->latest()->paginate(15),
             'totalCapital' => (float) BusinessCapital::sum('amount'),
             'totalPaidPurchases' => (float) SmsPurchase::where('status', PurchaseStatus::Paid)->sum('amount'),
             'pendingPurchasesTotal' => (float) SmsPurchase::where('status', PurchaseStatus::Pending)->sum('amount'),
-            'walletBalance' => $walletBalance,
+            // The provider balance is a live call, so it loads after the page renders.
+            'walletBalance' => Inertia::defer($walletBalance, 'provider'),
+            'allocatedCredits' => $allocated,
+            'unallocatedCredits' => Inertia::defer(function () use ($walletBalance, $allocated): ?int {
+                $balance = $walletBalance();
+
+                return $balance === null ? null : max(0, $balance - $allocated);
+            }, 'provider'),
             'pingoCredits' => $request->user()->credits,
         ]);
     }
 
     /**
-     * Sync the owner's Pingo credits with the real wallet balance.
+     * Move provider SMS that no user owns into the admin's own wallet.
+     *
+     * Credits customers bought stay theirs: only the surplus over every wallet is claimed.
      */
-    public function syncBalance(Request $request, TextifyClient $client): RedirectResponse
+    public function syncBalance(Request $request, CreditBacking $backing, CreditService $creditService): RedirectResponse
     {
-        try {
-            $balance = $client->balance();
-        } catch (TextifyException $exception) {
-            return back()->with('flash', ['type' => 'error', 'message' => $exception->getMessage()]);
+        $unallocated = $backing->unallocated(fresh: true);
+
+        if ($unallocated === null) {
+            return back()->with('flash', ['type' => 'error', 'message' => 'The provider balance could not be read. Try again.']);
         }
 
-        $newBalance = (int) ($balance['sms_balance'] ?? 0);
-        $user = $request->user();
-        $difference = $newBalance - $user->credits;
+        if ($unallocated === 0) {
+            return back()->with('flash', [
+                'type' => 'info',
+                'message' => 'There are no unallocated credits: every SMS in the provider account already belongs to a user.',
+            ]);
+        }
 
-        $user->forceFill(['credits' => $newBalance])->save();
-
-        $user->creditTransactions()->create([
-            'type' => CreditTransactionType::Adjustment,
-            'amount' => $difference,
-            'balance_after' => $newBalance,
-            'description' => 'Synced from SMS wallet',
-        ]);
-
-        Cache::forget('textify.balance');
+        $creditService->credit(
+            $request->user(),
+            $unallocated,
+            CreditTransactionType::Adjustment,
+            'Claimed unallocated provider credits',
+        );
 
         return back()->with('flash', [
             'type' => 'success',
-            'message' => "Synced. Pingo wallet now shows {$newBalance} credits from the provider wallet.",
+            'message' => "{$unallocated} unallocated credit(s) added to your wallet. Customers' credits were not touched.",
         ]);
     }
 

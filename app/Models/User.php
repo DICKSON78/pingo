@@ -30,6 +30,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'credits' => 'integer',
             'is_admin' => 'boolean',
+            'signed_in_with_google' => 'boolean',
         ];
     }
 

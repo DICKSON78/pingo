@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Models\Message;
 use App\Models\User;
 use App\Models\WhatsappTemplate;
+use App\Support\PhoneNumber;
 
 final class CreateApiMessage
 {
@@ -22,7 +23,10 @@ final class CreateApiMessage
                 'contact_id' => null,
                 'template_params' => $templateParams,
             ],
-            $data['recipients'],
+            array_values(array_unique(array_filter(array_map(
+                fn (string $phone): ?string => PhoneNumber::normalizeAllowed($phone),
+                $data['recipients'],
+            )))),
         );
 
         $whatsappTemplateId = null;

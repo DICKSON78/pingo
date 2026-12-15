@@ -17,13 +17,18 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
+        $messageStats = $user->messages()
+            ->toBase()
+            ->selectRaw('count(*) as total, sum(case when status = ? then 1 else 0 end) as sent', [MessageStatus::Sent->value])
+            ->first();
+
         return Inertia::render('Dashboard', [
             'stats' => [
                 'credits' => $user->credits,
                 'contacts' => $user->contacts()->count(),
                 'contactLists' => $user->contactLists()->count(),
-                'messages' => $user->messages()->count(),
-                'sentMessages' => $user->messages()->where('status', MessageStatus::Sent->value)->count(),
+                'messages' => (int) $messageStats->total,
+                'sentMessages' => (int) $messageStats->sent,
             ],
             'recentMessages' => $user->messages()
                 ->latest()

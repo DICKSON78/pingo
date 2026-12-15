@@ -3,6 +3,7 @@
 namespace App\Services\Textify;
 
 use App\Exceptions\TextifyException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
@@ -33,6 +34,20 @@ final class TextifyClient
     public function send(array $payload): array
     {
         return $this->request('post', 'messages', $payload);
+    }
+
+    /**
+     * Create one or many messages in a single request. Repeating a request with the same
+     * idempotency key never sends or charges the messages twice (the provider remembers keys for 48 hours).
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     *
+     * @throws TextifyException
+     */
+    public function sendMessages(array $payload, string $idempotencyKey): array
+    {
+        return $this->request('post', 'messages', $payload, ['Idempotency-Key' => $idempotencyKey]);
     }
 
     /**
@@ -143,7 +158,18 @@ final class TextifyClient
             $query['user_id'] = $customerId;
         }
 
-        return data_get($this->request('get', 'contacts', $query), 'data.data', []);
+        $contacts = [];
+        $page = 1;
+
+        // Follow the provider's pages (capped) so customers with more than 100 contacts get all of them.
+        do {
+            $response = $this->request('get', 'contacts', [...$query, 'page' => $page]);
+            $contacts = [...$contacts, ...data_get($response, 'data.data', [])];
+            $lastPage = (int) data_get($response, 'data.last_page', 1);
+            $page++;
+        } while ($page <= $lastPage && $page <= 50);
+
+        return $contacts;
     }
 
     /**
@@ -238,6 +264,30 @@ final class TextifyClient
      *
      * @throws TextifyException
      */
+    /**
+     * One page of a call-out's per-person results, with pagination fields.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws TextifyException
+     */
+    public function voiceCalloutRecipientsPage(string $id, int $page): array
+    {
+        return data_get($this->request('get', 'voice/callouts/'.rawurlencode($id).'/recipients?limit=1000&page='.$page), 'data', []);
+    }
+
+    /**
+     * A single SMS as the provider stores it, including the recipient, content and status.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws TextifyException
+     */
+    public function message(string $id): array
+    {
+        return data_get($this->request('get', 'messages/'.rawurlencode($id)), 'data', []);
+    }
+
     public function voiceControl(string $id, string $action): array
     {
         return data_get($this->request('post', 'voice/callouts/'.rawurlencode($id).'/'.$action), 'data', []);
@@ -286,24 +336,34 @@ final class TextifyClient
 
     /**
      * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $headers
      * @return array<string, mixed>
      *
      * @throws TextifyException
      */
-    private function request(string $method, string $path, array $payload = []): array
+    private function request(string $method, string $path, array $payload = [], array $headers = []): array
     {
         if (! $this->isConfigured()) {
             throw new TextifyException('Provider API key is not configured.');
         }
 
-        $http = Http::withToken($this->apiKey)->acceptJson()->asJson();
+        $http = Http::withToken($this->apiKey)
+            ->withHeaders($headers)
+            ->acceptJson()
+            ->asJson()
+            ->connectTimeout(5)
+            ->timeout(20);
         $url = $this->baseUrl.'/'.ltrim($path, '/');
 
-        // Laravel treats the second argument of get() as query parameters.
-        // Passing an empty array there strips query strings already in the URL.
-        $response = $method === 'get' && $payload === []
-            ? $http->get($url)
-            : $http->{$method}($url, $payload);
+        try {
+            // Laravel treats the second argument of get() as query parameters.
+            // Passing an empty array there strips query strings already in the URL.
+            $response = $method === 'get' && $payload === []
+                ? $http->get($url)
+                : $http->{$method}($url, $payload);
+        } catch (ConnectionException) {
+            throw new TextifyException('The SMS provider could not be reached. Please try again in a moment.', connectionFailed: true);
+        }
 
         $this->ensureSuccessful($response);
 
@@ -313,6 +373,7 @@ final class TextifyClient
             throw new TextifyException(
                 is_array($json) ? (string) ($json['message'] ?? 'Unexpected provider response.') : 'Unexpected provider response.',
                 $response->status(),
+                is_array($json) && is_string($json['error'] ?? null) ? $json['error'] : null,
             );
         }
 
@@ -329,7 +390,8 @@ final class TextifyClient
         }
 
         $message = (string) ($response->json('message') ?? $response->json('error') ?? 'Provider request failed.');
+        $errorCode = $response->json('error');
 
-        throw new TextifyException($message, $response->status());
+        throw new TextifyException($message, $response->status(), is_string($errorCode) ? $errorCode : null);
     }
 }

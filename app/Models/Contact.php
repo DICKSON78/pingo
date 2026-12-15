@@ -48,6 +48,28 @@ class Contact extends Model
     }
 
     /**
+     * Match contacts by name or number. Name matches start at a word boundary of the name's
+     * start, so the (user_id, name) index can be used; numbers match anywhere.
+     *
+     * @param  Builder<Contact>  $query
+     * @return Builder<Contact>
+     */
+    public static function applySearch(Builder $query, string $search): Builder
+    {
+        $term = addcslashes(trim($search), '%_\\');
+        $digits = preg_replace('/\D/', '', $search) ?? '';
+
+        return $query->where(function (Builder $query) use ($term, $digits): void {
+            $query->where('contacts.name', 'like', "{$term}%")
+                ->orWhere('contacts.name', 'like', "% {$term}%");
+
+            if (strlen($digits) >= 3) {
+                $query->orWhere('contacts.phone_number', 'like', '%'.ltrim($digits, '0').'%');
+            }
+        });
+    }
+
+    /**
      * Scope implicit route bindings to the authenticated user.
      *
      * @param  Builder<Contact>  $query

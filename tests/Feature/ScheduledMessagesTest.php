@@ -35,4 +35,20 @@ class ScheduledMessagesTest extends TestCase
         $this->assertSame(MessageStatus::Queued, $dueMessage->fresh()->status);
         $this->assertSame(MessageStatus::Scheduled, $futureMessage->fresh()->status);
     }
+
+    public function test_a_due_campaign_is_dispatched_only_once_across_runs(): void
+    {
+        $message = Message::factory()->create([
+            'status' => MessageStatus::Scheduled,
+            'scheduled_at' => now()->subMinute(),
+        ]);
+
+        Queue::fake();
+
+        (new SendScheduledMessages)->handle();
+        (new SendScheduledMessages)->handle();
+
+        Queue::assertPushed(SendMessage::class, 1);
+        $this->assertSame(MessageStatus::Queued, $message->fresh()->status);
+    }
 }

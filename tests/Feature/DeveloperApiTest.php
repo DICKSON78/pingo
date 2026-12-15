@@ -21,7 +21,7 @@ class DeveloperApiTest extends TestCase
     {
         $user = User::factory()->create();
         $user->forceFill(['credits' => 42])->save();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['*']);
 
         $this->getJson('/api/v1/me')
             ->assertOk()
@@ -37,7 +37,7 @@ class DeveloperApiTest extends TestCase
     {
         $user = User::factory()->create();
         $user->forceFill(['credits' => 10])->save();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['*']);
         Queue::fake();
 
         $this->postJson('/api/v1/messages', [
@@ -58,7 +58,7 @@ class DeveloperApiTest extends TestCase
     {
         $user = User::factory()->create();
         $user->forceFill(['credits' => 0])->save();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['*']);
         Queue::fake();
 
         $this->postJson('/api/v1/messages', [
@@ -73,7 +73,7 @@ class DeveloperApiTest extends TestCase
     public function test_api_can_create_a_contact(): void
     {
         $user = User::factory()->create();
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['*']);
 
         $this->postJson('/api/v1/contacts', [
             'name' => 'Asha',
@@ -84,7 +84,7 @@ class DeveloperApiTest extends TestCase
 
         $this->assertDatabaseHas('contacts', [
             'user_id' => $user->id,
-            'phone_number' => '0712345678',
+            'phone_number' => '+255712345678',
         ]);
     }
 
@@ -93,9 +93,27 @@ class DeveloperApiTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)
-            ->post(route('developer.tokens.store'), ['name' => 'Production'])
+            ->post(route('developer.tokens.store'), ['name' => 'Production', 'scopes' => ['sms:send']])
             ->assertSessionHas('new_token');
 
         $this->assertDatabaseCount('personal_access_tokens', 1);
+    }
+
+    public function test_api_charges_a_repeated_number_only_once(): void
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['credits' => 10])->save();
+        Sanctum::actingAs($user, ['*']);
+        Queue::fake();
+
+        $this->postJson('/api/v1/messages', [
+            'channel' => 'sms',
+            'body' => 'Habari!',
+            'recipients' => ['0712345678', '0712345678', '0755123456'],
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.recipient_count', 2);
+
+        $this->assertSame(8, $user->fresh()->credits);
     }
 }

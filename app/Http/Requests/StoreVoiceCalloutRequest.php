@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\AllowedPhoneNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -23,7 +24,7 @@ class StoreVoiceCalloutRequest extends FormRequest
             'contacts' => ['sometimes', 'array'],
             'contacts.*' => ['integer', 'exists:contacts,id'],
             'phone_numbers' => ['sometimes', 'array'],
-            'phone_numbers.*' => ['string', 'regex:/^\+?\d{9,15}$/'],
+            'phone_numbers.*' => ['string', AllowedPhoneNumber::forVoice()],
         ];
     }
 }

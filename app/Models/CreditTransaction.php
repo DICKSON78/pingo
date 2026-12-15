@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['type', 'amount', 'balance_after', 'description'])]
+#[Fillable(['type', 'amount', 'balance_after', 'description', 'idempotency_key'])]
 class CreditTransaction extends Model
 {
     /** @use HasFactory<CreditTransactionFactory> */

@@ -100,4 +100,17 @@ class TextifyWebhookTest extends TestCase
 
         $this->assertDatabaseCount('textify_webhook_events', 0);
     }
+
+    public function test_webhook_does_not_start_a_browser_session(): void
+    {
+        config()->set('services.textify.webhook_secret', 'test-secret');
+
+        $raw = json_encode(['entity' => 'purchases', 'id' => 'unknown', 'status' => 'paid', 'event_id' => 'event-cookie']);
+        $timestamp = (string) time();
+        $signature = hash_hmac('sha256', $timestamp.'.'.$raw, 'test-secret');
+
+        $this->callWebhook($raw, $timestamp, $signature, 'event-cookie')
+            ->assertCookieMissing(config('session.cookie'))
+            ->assertCookieMissing('XSRF-TOKEN');
+    }
 }

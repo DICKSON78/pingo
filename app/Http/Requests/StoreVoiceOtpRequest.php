@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\AllowedPhoneNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -17,7 +18,7 @@ class StoreVoiceOtpRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'to' => ['required', 'string', 'regex:/^\+?\d{9,15}$/'],
+            'to' => ['required', 'string', AllowedPhoneNumber::forVoice()],
             'code' => ['required', 'string', 'regex:/^\d{4,10}$/'],
             'lang' => ['required', 'string', Rule::in(['sw', 'en'])],
         ];

@@ -39,7 +39,10 @@ class UpdateContactListRequest extends FormRequest
                     ->ignore($contactList->id),
             ],
             'contacts' => ['sometimes', 'array'],
-            'contacts.*' => ['integer', 'exists:contacts,id'],
+            'contacts.*' => [
+                'integer',
+                Rule::exists('contacts', 'id')->where(fn ($query) => $query->where('user_id', $this->user()->id)),
+            ],
         ];
     }
 

@@ -13,7 +13,7 @@ class SmsPurchaseTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
-    public function test_creates_a_pending_purchase_from_the_owners_own_package(): void
+    public function test_a_linked_customer_still_buys_into_the_pingo_account(): void
     {
         config()->set('services.textify.api_key', 'test-key');
 
@@ -57,7 +57,8 @@ class SmsPurchaseTest extends TestCase
         Http::assertSent(fn ($request) => $request->url() === 'https://portal.textify.africa/api/v1/purchases'
             && $request['quantity'] === 100
             && $request['amount'] == 2000
-            && $request['user_id'] === 'cust-123');
+            && ! isset($request['user_id']));
+        $this->assertDatabaseHas('sms_purchases', ['provider_purchase_id' => 'purchase-123', 'is_own_account' => true, 'buyer_email' => $user->email]);
     }
 
     public function test_falls_back_to_the_owners_account_and_sends_ussd_to_the_phone(): void
@@ -95,12 +96,12 @@ class SmsPurchaseTest extends TestCase
             'user_id' => $user->id,
             'provider_purchase_id' => 'purchase-own',
             'is_own_account' => 1,
-            'customer_phone_number' => '0712345678',
+            'customer_phone_number' => '255712345678',
         ]);
 
         Http::assertSent(fn ($request) => $request->url() === 'https://portal.textify.africa/api/v1/purchases'
             && ! isset($request['user_id'])
-            && $request['customer_phone_number'] === '0712345678');
+            && $request['customer_phone_number'] === '255712345678');
     }
 
     public function test_checking_a_paid_purchase_credits_the_wallet(): void
@@ -310,6 +311,32 @@ class SmsPurchaseTest extends TestCase
         $this->actingAs($user)
             ->post(route('credits.packages.store'), ['package_id' => $package->id])
             ->assertSessionHasErrors('customer_phone_number');
+
+        $this->assertDatabaseCount('sms_purchases', 0);
+    }
+
+    public function test_an_inactive_package_cannot_be_bought(): void
+    {
+        $user = User::factory()->create();
+        $package = SmsPackage::create([
+            'name' => 'Retired',
+            'credits' => 100,
+            'price' => 2000,
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('credits.packages.store'), ['package_id' => $package->id])
+            ->assertSessionHasErrors('package_id');
+
+        $this->assertDatabaseCount('sms_purchases', 0);
+    }
+
+    public function test_a_custom_amount_has_an_upper_limit(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->post(route('credits.packages.store'), ['amount' => 1000000000])
+            ->assertSessionHasErrors('amount');
 
         $this->assertDatabaseCount('sms_purchases', 0);
     }

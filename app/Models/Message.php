@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['body', 'sender_name', 'channel', 'whatsapp_template_id', 'status', 'scheduled_at', 'recipient_count', 'sent_count', 'failed_count', 'credits_used'])]
+#[Fillable(['body', 'sender_name', 'channel', 'whatsapp_template_id', 'status', 'scheduled_at', 'recipient_count', 'segment_count', 'credits_per_recipient', 'sent_count', 'failed_count', 'delivered_count', 'undelivered_count', 'credits_used'])]
 class Message extends Model
 {
     /** @use HasFactory<MessageFactory> */
@@ -27,6 +27,14 @@ class Message extends Model
         return [
             'status' => MessageStatus::class,
             'scheduled_at' => 'datetime',
+            'recipient_count' => 'integer',
+            'segment_count' => 'integer',
+            'credits_per_recipient' => 'integer',
+            'sent_count' => 'integer',
+            'failed_count' => 'integer',
+            'delivered_count' => 'integer',
+            'undelivered_count' => 'integer',
+            'credits_used' => 'integer',
         ];
     }
 

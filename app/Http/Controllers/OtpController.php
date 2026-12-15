@@ -3,10 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Actions\AllowedSenderNames;
+use App\Actions\SendOtp;
+use App\Exceptions\InsufficientCreditsException;
+use App\Exceptions\OtpDestinationLimitException;
 use App\Exceptions\TextifyException;
 use App\Http\Requests\StoreOtpRequest;
 use App\Http\Requests\VerifyOtpRequest;
+use App\Services\Billing\Pricing;
 use App\Services\Textify\TextifyClient;
+use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -14,46 +19,27 @@ use Inertia\Response;
 
 class OtpController extends Controller
 {
-    public function index(Request $request, AllowedSenderNames $allowedSenderNames, TextifyClient $client): Response
+    public function index(Request $request, AllowedSenderNames $allowedSenderNames, TextifyClient $client, Pricing $pricing): Response
     {
         return Inertia::render('Otp/Index', [
             'requests' => $request->user()->otpRequests()->latest()->paginate(10),
             'senderNames' => $allowedSenderNames->names($request->user()),
             'gatewayConfigured' => $client->isConfigured(),
+            'creditsPerOtp' => $pricing->otpCredits(),
         ]);
     }
 
-    public function send(StoreOtpRequest $request, TextifyClient $client): RedirectResponse
+    public function send(StoreOtpRequest $request, SendOtp $sendOtp): RedirectResponse
     {
-        $payload = [
-            'phone_number' => $request->input('phone_number'),
-            'channel' => $request->input('channel'),
-        ];
-
-        foreach (['brand_name', 'sender_name', 'email_address'] as $field) {
-            if (filled($request->input($field))) {
-                $payload[$field] = $request->input($field);
-            }
-        }
-
-        if ($payload['channel'] === 'whatsapp') {
-            $payload['whatsapp_source'] = 'default';
-        }
-
         try {
-            $client->sendOtp($payload);
-        } catch (TextifyException $exception) {
+            $otpRequest = $sendOtp->handle($request->user(), $request->validated());
+        } catch (OtpDestinationLimitException|InsufficientCreditsException|TextifyException $exception) {
             return back()->with('flash', ['type' => 'error', 'message' => $exception->getMessage()])->withInput();
         }
 
-        $request->user()->otpRequests()->create([
-            'phone_number' => $payload['phone_number'],
-            'channel' => $payload['channel'],
-            'brand_name' => $payload['brand_name'] ?? null,
-            'sender_name' => $payload['sender_name'] ?? null,
-        ]);
+        $charge = $otpRequest->credits_charged > 0 ? " {$otpRequest->credits_charged} credit(s) used." : '';
 
-        return back()->with('flash', ['type' => 'success', 'message' => 'OTP sent via '.$payload['channel'].'.']);
+        return back()->with('flash', ['type' => 'success', 'message' => "OTP sent via {$otpRequest->channel}.{$charge}"]);
     }
 
     public function verify(VerifyOtpRequest $request, TextifyClient $client): RedirectResponse
@@ -68,7 +54,10 @@ class OtpController extends Controller
         }
 
         $otpRequest = $request->user()->otpRequests()
-            ->where('phone_number', $request->input('phone_number'))
+            ->whereIn('phone_number', array_unique(array_filter([
+                $request->input('phone_number'),
+                PhoneNumber::normalize((string) $request->input('phone_number')),
+            ])))
             ->where('status', 'sent')
             ->latest()
             ->first();

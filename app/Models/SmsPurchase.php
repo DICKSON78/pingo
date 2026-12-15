@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['provider_purchase_id', 'bundle_name', 'quantity', 'amount', 'status', 'customer_phone_number', 'reference', 'is_own_account', 'failure_reason'])]
+#[Fillable(['buyer_name', 'buyer_email', 'provider_purchase_id', 'bundle_name', 'quantity', 'amount', 'status', 'customer_phone_number', 'reference', 'is_own_account', 'failure_reason'])]
 class SmsPurchase extends Model
 {
     /** @use HasFactory<SmsPurchaseFactory> */

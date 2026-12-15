@@ -20,6 +20,7 @@ class MultiChannelTest extends TestCase
         $user = User::factory()->create();
 
         Http::fake([
+            '*/sender-names*' => Http::response(['data' => ['data' => []]]),
             '*/otps' => Http::response(['success' => true, 'data' => null]),
             '*/otps/verify' => Http::response(['success' => true, 'data' => null]),
         ]);
@@ -34,7 +35,7 @@ class MultiChannelTest extends TestCase
 
         $this->assertDatabaseHas('otp_requests', [
             'user_id' => $user->id,
-            'phone_number' => '0712345678',
+            'phone_number' => '255712345678',
             'channel' => 'sms',
         ]);
 
@@ -52,7 +53,7 @@ class MultiChannelTest extends TestCase
     {
         config()->set('services.textify.api_key', 'test-key');
         $user = User::factory()->create();
-        $contact = Contact::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create(['phone_number' => '+255712345678']);
 
         Http::fake([
             '*/voice/callouts/quote' => Http::response([
@@ -80,7 +81,9 @@ class MultiChannelTest extends TestCase
         $this->actingAs($user)
             ->postJson(route('voice.callouts.quote'), $payload)
             ->assertOk()
-            ->assertJsonPath('estimated_cost', '30.00');
+            ->assertJsonPath('people', 1)
+            ->assertJsonMissingPath('estimated_cost')
+            ->assertJsonMissingPath('available');
 
         $this->actingAs($user)
             ->post(route('voice.callouts.store'), $payload)
@@ -137,5 +140,18 @@ class MultiChannelTest extends TestCase
             ->get(route('messages.create'))
             ->assertInertia(fn ($page) => $page->where('whatsappTemplates', fn ($items) => count($items) === 1
                 && $items[0]['id'] === $template->id));
+    }
+
+    public function test_compose_warns_when_messages_only_go_to_the_log(): void
+    {
+        $user = User::factory()->create();
+
+        config()->set('sms.default', 'log');
+        $this->actingAs($user)->get(route('messages.create'))
+            ->assertInertia(fn ($page) => $page->where('testMode', true));
+
+        config()->set('sms.default', 'textify');
+        $this->actingAs($user)->get(route('messages.create'))
+            ->assertInertia(fn ($page) => $page->where('testMode', false));
     }
 }

@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['contact_id', 'phone_number', 'template_params', 'status', 'gateway_message_id', 'error', 'sent_at'])]
+#[Fillable(['contact_id', 'phone_number', 'template_params', 'status', 'gateway_message_id', 'error', 'error_code', 'sent_at', 'delivered_at', 'status_updated_at'])]
 class MessageRecipient extends Model
 {
     /** @use HasFactory<MessageRecipientFactory> */
@@ -26,6 +26,8 @@ class MessageRecipient extends Model
             'status' => RecipientStatus::class,
             'template_params' => 'array',
             'sent_at' => 'datetime',
+            'delivered_at' => 'datetime',
+            'status_updated_at' => 'datetime',
         ];
     }
 

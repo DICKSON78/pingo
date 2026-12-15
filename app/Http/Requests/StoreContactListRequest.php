@@ -34,7 +34,10 @@ class StoreContactListRequest extends FormRequest
                 Rule::unique('contact_lists', 'name')->where(fn ($query) => $query->where('user_id', $this->user()->id)),
             ],
             'contacts' => ['sometimes', 'array'],
-            'contacts.*' => ['integer', 'exists:contacts,id'],
+            'contacts.*' => [
+                'integer',
+                Rule::exists('contacts', 'id')->where(fn ($query) => $query->where('user_id', $this->user()->id)),
+            ],
         ];
     }
 

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
@@ -95,5 +96,79 @@ class ProfileTest extends TestCase
             ->assertRedirect('/profile');
 
         $this->assertNotNull($user->fresh());
+    }
+
+    public function test_a_google_account_is_deleted_by_typing_its_email(): void
+    {
+        $user = User::factory()->create(['email' => 'asha@example.com']);
+        $user->forceFill(['signed_in_with_google' => true])->save();
+        $user->contacts()->create(['name' => 'Juma', 'phone_number' => '+255712345678']);
+        $user->createToken('integration');
+
+        $this->actingAs($user)
+            ->get('/profile')
+            ->assertInertia(fn (Assert $page) => $page->where('deleteConfirmation', 'email'));
+
+        $this->actingAs($user)
+            ->delete('/profile', ['email_confirmation' => '  Asha@Example.com '])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('/');
+
+        $this->assertGuest();
+        $this->assertNull($user->fresh());
+        $this->assertDatabaseCount('contacts', 0);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_a_google_account_is_kept_when_the_email_does_not_match(): void
+    {
+        $user = User::factory()->create(['email' => 'asha@example.com']);
+        $user->forceFill(['signed_in_with_google' => true])->save();
+
+        $this->actingAs($user)
+            ->from('/profile')
+            ->delete('/profile', ['email_confirmation' => 'someone@example.com'])
+            ->assertSessionHasErrors('email_confirmation');
+
+        $this->actingAs($user)
+            ->from('/profile')
+            ->delete('/profile', [])
+            ->assertSessionHasErrors('email_confirmation');
+
+        $this->assertNotNull($user->fresh());
+    }
+
+    public function test_a_password_account_cannot_be_deleted_by_typing_its_email(): void
+    {
+        $user = User::factory()->create(['email' => 'juma@example.com']);
+
+        $this->actingAs($user)
+            ->get('/profile')
+            ->assertInertia(fn (Assert $page) => $page->where('deleteConfirmation', 'password'));
+
+        $this->actingAs($user)
+            ->from('/profile')
+            ->delete('/profile', ['email_confirmation' => 'juma@example.com'])
+            ->assertSessionHasErrors('password');
+
+        $this->assertNotNull($user->fresh());
+    }
+
+    public function test_the_only_admin_cannot_delete_their_account(): void
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_admin' => true])->save();
+
+        $this->actingAs($admin)
+            ->from('/profile')
+            ->delete('/profile', ['password' => 'password'])
+            ->assertSessionHasErrors('password');
+
+        $this->assertNotNull($admin->fresh());
+
+        User::factory()->create()->forceFill(['is_admin' => true])->save();
+
+        $this->actingAs($admin)->delete('/profile', ['password' => 'password'])->assertRedirect('/');
+        $this->assertNull($admin->fresh());
     }
 }

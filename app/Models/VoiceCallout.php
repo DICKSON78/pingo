@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['name', 'language', 'message', 'reference', 'callout_id', 'status', 'total', 'reserved'])]
+#[Fillable(['name', 'language', 'message', 'reference', 'callout_id', 'status', 'total', 'reserved', 'credits_reserved', 'credits_charged', 'settled_at'])]
 class VoiceCallout extends Model
 {
     /** @use HasFactory<VoiceCalloutFactory> */
@@ -20,6 +20,9 @@ class VoiceCallout extends Model
         return [
             'total' => 'integer',
             'reserved' => 'decimal:2',
+            'credits_reserved' => 'integer',
+            'credits_charged' => 'integer',
+            'settled_at' => 'datetime',
         ];
     }
 

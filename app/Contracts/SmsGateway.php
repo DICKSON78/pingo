@@ -2,19 +2,26 @@
 
 namespace App\Contracts;
 
-use App\Services\Sms\SmsDeliveryResult;
+use App\Services\Sms\SmsBatch;
+use App\Services\Sms\SmsBatchResult;
 
+/**
+ * Transport for SMS and WhatsApp template messages.
+ */
 interface SmsGateway
 {
     /**
-     * Deliver a single SMS and report the outcome.
+     * The most messages one sendBatch() call may carry.
      */
-    public function send(string $phoneNumber, string $body, ?string $senderName = null): SmsDeliveryResult;
+    public function maxBatchSize(): int;
 
     /**
-     * Deliver an approved WhatsApp template to a single recipient.
-     *
-     * @param  array<int, string>  $templateParams
+     * Send a single message. The idempotency key makes a retry after a timeout safe.
      */
-    public function sendWhatsapp(string $phoneNumber, string $templateId, array $templateParams = []): SmsDeliveryResult;
+    public function sendOne(SmsBatch $batch, string $idempotencyKey): SmsBatchResult;
+
+    /**
+     * Send many messages in one request. Repeating it with the same key sends nothing twice.
+     */
+    public function sendBatch(SmsBatch $batch, string $idempotencyKey): SmsBatchResult;
 }
