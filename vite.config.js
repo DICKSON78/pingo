@@ -12,4 +12,15 @@ export default defineConfig({
         react(),
         tailwindcss(),
     ],
+    build: {
+        rolldownOptions: {
+            output: {
+                // Framework code changes rarely, so it gets its own long-cached file instead of being
+                // downloaded again whenever the app's own code changes.
+                codeSplitting: {
+                    groups: [{ name: 'vendor', test: /node_modules/ }],
+                },
+            },
+        },
+    },
 });

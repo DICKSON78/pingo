@@ -1,4 +1,4 @@
-import ApplicationLogo from '@/Components/ApplicationLogo';
+import { BrandMark } from '@/Components/BrandLogo';
 import FlashMessage from '@/Components/FlashMessage';
 import Icon from '@/Components/Icon';
 import { Link, router, usePage } from '@inertiajs/react';
@@ -13,7 +13,7 @@ const navGroups = [
         label: 'Contacts',
         items: [
             { path: 'contacts.index', label: 'Contacts', icon: 'AddressBook' },
-            { path: 'contact-lists.index', label: 'Contact Lists', icon: 'UsersThree' },
+            { path: 'contact-lists.index', label: 'Groups', icon: 'UsersThree' },
         ],
     },
     {
@@ -44,8 +44,17 @@ const navGroups = [
     },
 ];
 
+/** The thumb-reach tab bar shown on phones; "Menu" opens the full drawer. */
+const bottomNavItems = [
+    { path: 'dashboard', match: ['dashboard'], label: 'Home', icon: 'SquaresFour' },
+    { path: 'contacts.index', match: ['contacts.*', 'contact-lists.*'], label: 'Contacts', icon: 'AddressBook' },
+    { path: 'messages.create', match: ['messages.create'], label: 'Compose', icon: 'PaperPlaneTilt', primary: true },
+    { path: 'messages.index', match: ['messages.index', 'messages.show'], label: 'Campaigns', icon: 'ChatCircleDots' },
+];
+
 const ACTIVITY_KEY = 'pingo:last-activity';
 const LOGOUT_KEY = 'pingo:logged-out';
+const KEEP_ALIVE_INTERVAL_MS = 60_000;
 
 export default function AuthenticatedLayout({ children }) {
     const { auth, idleTimeoutSeconds } = usePage().props;
@@ -58,11 +67,58 @@ export default function AuthenticatedLayout({ children }) {
     const [notificationsOpen, setNotificationsOpen] = useState(false);
     const [now, setNow] = useState(new Date());
 
+    const headerMenusRef = useRef(null);
+
+    useEffect(() => {
+        if (!userMenuOpen && !notificationsOpen) {
+            return undefined;
+        }
+
+        const closeMenus = () => {
+            setUserMenuOpen(false);
+            setNotificationsOpen(false);
+        };
+        const closeOnOutsideClick = (event) => {
+            if (!headerMenusRef.current?.contains(event.target)) {
+                closeMenus();
+            }
+        };
+        const closeOnEscape = (event) => {
+            if (event.key === 'Escape') {
+                closeMenus();
+            }
+        };
+
+        document.addEventListener('pointerdown', closeOnOutsideClick);
+        document.addEventListener('keydown', closeOnEscape);
+
+        return () => {
+            document.removeEventListener('pointerdown', closeOnOutsideClick);
+            document.removeEventListener('keydown', closeOnEscape);
+        };
+    }, [userMenuOpen, notificationsOpen]);
+
+    useEffect(() => {
+        if (!sidebarOpen) {
+            return undefined;
+        }
+
+        const closeOnEscape = (event) => {
+            if (event.key === 'Escape') {
+                setSidebarOpen(false);
+            }
+        };
+
+        document.addEventListener('keydown', closeOnEscape);
+
+        return () => document.removeEventListener('keydown', closeOnEscape);
+    }, [sidebarOpen]);
+
     const desktopSidebarRef = useRef(null);
     const mobileSidebarRef = useRef(null);
     const loggingOutRef = useRef(false);
 
-    const logout = useCallback(() => {
+    const logout = useCallback((reason) => {
         if (loggingOutRef.current) {
             return;
         }
@@ -75,7 +131,7 @@ export default function AuthenticatedLayout({ children }) {
                 } catch {
                     // Storage may be unavailable in private browsing.
                 }
-                window.location.replace(route('login'));
+                window.location.replace(route('login', reason === 'idle' ? { timeout: 1 } : {}));
             },
         });
     }, []);
@@ -88,9 +144,16 @@ export default function AuthenticatedLayout({ children }) {
     useEffect(() => {
         let lastActivity = Date.now();
         let lastStoredActivity = 0;
+        let lastKeepAlive = Date.now();
 
         const markActivity = () => {
             lastActivity = Date.now();
+
+            // Typing and scrolling never reach the server, so tell it the user is still here (at most once a minute).
+            if (lastActivity - lastKeepAlive >= KEEP_ALIVE_INTERVAL_MS) {
+                lastKeepAlive = lastActivity;
+                window.axios.post(route('session.keep-alive')).catch(() => {});
+            }
 
             if (lastActivity - lastStoredActivity < 5000) {
                 return;
@@ -123,7 +186,7 @@ export default function AuthenticatedLayout({ children }) {
 
         const timer = window.setInterval(() => {
             if (Date.now() - lastActivity >= idleLimitMs) {
-                logout();
+                logout('idle');
             }
         }, 5000);
 
@@ -181,6 +244,13 @@ export default function AuthenticatedLayout({ children }) {
         .map((part) => part.charAt(0).toUpperCase())
         .join('');
 
+    // The Google account photo when the user signed in with Google, otherwise their initials.
+    const avatar = user.avatar_url ? (
+        <img src={user.avatar_url} alt="" referrerPolicy="no-referrer" className="h-full w-full rounded-full object-cover" />
+    ) : (
+        initials
+    );
+
     const roleLabel = user.is_admin ? 'Administrator' : 'Customer';
 
     const groups = [
@@ -192,6 +262,8 @@ export default function AuthenticatedLayout({ children }) {
                     { path: 'admin.sender-names.index', label: 'Sender Names', icon: 'Tag' },
                     { path: 'admin.whatsapp-templates.index', label: 'WA Templates', icon: 'ChatCenteredDots' },
                     { path: 'admin.packages.index', label: 'SMS Packages', icon: 'Tag' },
+                    { path: 'admin.pricing.index', label: 'Channel Pricing', icon: 'Receipt' },
+                    { path: 'admin.purchases.index', label: 'Purchases', icon: 'Receipt' },
                     { path: 'admin.capital.index', label: 'Capital', icon: 'Wallet' },
                     { path: 'admin.users.index', label: 'Customers', icon: 'UsersThree' },
                 ],
@@ -210,18 +282,16 @@ export default function AuthenticatedLayout({ children }) {
         <>
             <div className="sidebar-brand">
                 <Link href={route('dashboard')} className="sidebar-brand-link" onClick={() => mobile && setSidebarOpen(false)}>
-                    <span className="sidebar-brand-mark">
-                        <ApplicationLogo className="h-6 w-auto fill-current text-white" />
-                    </span>
+                    <BrandMark size="md" />
                     <span>
                         <span className="sidebar-brand-title">Pingo</span>
-                        <span className="sidebar-brand-subtitle">Bulk SMS Platform</span>
+                        <span className="sidebar-brand-subtitle">Bulk SMS</span>
                     </span>
                 </Link>
                 <button
                     type="button"
                     onClick={() => setSidebarOpen(false)}
-                    className={`${mobile ? '' : 'hidden'} text-white/60 hover:text-white md:hidden`}
+                    className={`${mobile ? '' : 'hidden'} drawer-close md:hidden`}
                     aria-label="Close menu"
                 >
                     <Icon name="X" size={20} />
@@ -268,14 +338,14 @@ export default function AuthenticatedLayout({ children }) {
 
             <div className="sidebar-footer">
                 <div className="sidebar-user">
-                    <span className="sidebar-avatar">{initials}</span>
+                    <span className="sidebar-avatar overflow-hidden">{avatar}</span>
                     <div className="min-w-0 flex-1">
                         <p className="sidebar-user-name">{user.name}</p>
                         <p className="sidebar-user-role">{roleLabel}</p>
                     </div>
                     <button
                         type="button"
-                        onClick={logout}
+                        onClick={() => logout()}
                         className="text-white/60 hover:text-white"
                         aria-label="Log out"
                     >
@@ -289,19 +359,20 @@ export default function AuthenticatedLayout({ children }) {
     return (
         <div className="app-shell">
             <div
+                className={`mobile-drawer-backdrop md:hidden ${sidebarOpen ? 'is-open' : ''}`}
+                onClick={() => setSidebarOpen(false)}
+                aria-hidden="true"
+            />
+            <div
                 ref={mobileSidebarRef}
-                className={`fixed inset-y-0 left-0 z-50 flex w-[272px] sidebar-panel transition-transform duration-200 md:hidden ${
-                    sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-                }`}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Main menu"
+                inert={!sidebarOpen}
+                className={`mobile-drawer sidebar-panel md:hidden ${sidebarOpen ? 'is-open' : ''}`}
             >
                 {renderSidebar(true)}
             </div>
-            {sidebarOpen && (
-                <div
-                    className="fixed inset-0 z-40 bg-slate-950/50 md:hidden"
-                    onClick={() => setSidebarOpen(false)}
-                />
-            )}
 
             <aside ref={desktopSidebarRef} className="relative hidden h-full shrink-0 md:flex sidebar-panel">
                 {renderSidebar()}
@@ -310,14 +381,9 @@ export default function AuthenticatedLayout({ children }) {
             <div className="main-column flex flex-1 flex-col overflow-hidden">
                 <header className="topbar">
                     <div className="topbar-left">
-                        <button
-                            type="button"
-                            onClick={() => setSidebarOpen(true)}
-                            className="text-white/80 hover:text-white md:hidden"
-                            aria-label="Open menu"
-                        >
-                            <Icon name="List" size={22} />
-                        </button>
+                        <Link href={route('dashboard')} className="md:hidden" aria-label="Pingo home">
+                            <BrandMark size="sm" />
+                        </Link>
                         <span className="announcement-pill">
                             <span className="announcement-badge">Live</span>
                             <span className="hidden lg:inline">Bulk SMS campaigns are ready</span>
@@ -332,10 +398,10 @@ export default function AuthenticatedLayout({ children }) {
                             <Icon name="Clock" size={16} />
                             <strong>{now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</strong>
                         </span>
-                        <span className="text-sm font-semibold text-white sm:hidden">{currentLabel}</span>
+                        <span className="mobile-page-title md:hidden">{currentLabel}</span>
                     </div>
 
-                    <div className="topbar-right">
+                    <div className="topbar-right" ref={headerMenusRef}>
                         <Link href={route('messages.create')} className="topbar-quick hidden sm:inline-flex">
                             <Icon name="Lightning" size={16} />
                             Quick SMS
@@ -379,14 +445,14 @@ export default function AuthenticatedLayout({ children }) {
                                 className="profile-chip"
                                 aria-expanded={userMenuOpen}
                             >
-                                <span className="profile-avatar">{initials}</span>
+                                <span className="profile-avatar overflow-hidden">{avatar}</span>
                                 <span className="profile-name">{user.name}</span>
                                 <Icon name="CaretDown" size={12} className="text-white/70" />
                             </button>
                             {userMenuOpen && (
                                 <div className="dropdown-panel">
                                     <div className="dropdown-header">
-                                        <span className="dropdown-avatar">{initials}</span>
+                                        <span className="dropdown-avatar overflow-hidden">{avatar}</span>
                                         <div className="min-w-0">
                                             <p className="dropdown-name truncate">{user.name}</p>
                                             <p className="dropdown-email truncate">{user.email}</p>
@@ -403,7 +469,7 @@ export default function AuthenticatedLayout({ children }) {
                                         Credits
                                     </Link>
                                     <div className="dropdown-divider" />
-                                    <button type="button" onClick={logout} className="dropdown-item">
+                                    <button type="button" onClick={() => logout()} className="dropdown-item">
                                         <Icon name="SignOut" size={18} />
                                         Sign out
                                     </button>
@@ -418,6 +484,37 @@ export default function AuthenticatedLayout({ children }) {
                     {children}
                 </main>
             </div>
+
+            <nav className="bottom-nav md:hidden" aria-label="Quick navigation">
+                {bottomNavItems.map((item) => {
+                    const active = item.match.some((pattern) => route().current(pattern));
+                    return (
+                        <Link
+                            key={item.path}
+                            href={route(item.path)}
+                            className={`bottom-nav-item ${item.primary ? 'is-primary' : ''} ${active ? 'is-active' : ''}`}
+                            aria-current={active ? 'page' : undefined}
+                        >
+                            <span className="bottom-nav-icon">
+                                <Icon name={item.icon} size={item.primary ? 22 : 21} />
+                            </span>
+                            <span className="bottom-nav-label">{item.label}</span>
+                        </Link>
+                    );
+                })}
+                <button
+                    type="button"
+                    onClick={() => setSidebarOpen(true)}
+                    className={`bottom-nav-item ${sidebarOpen ? 'is-active' : ''}`}
+                    aria-label="Open menu"
+                    aria-expanded={sidebarOpen}
+                >
+                    <span className="bottom-nav-icon">
+                        <Icon name="List" size={21} />
+                    </span>
+                    <span className="bottom-nav-label">Menu</span>
+                </button>
+            </nav>
         </div>
     );
 }

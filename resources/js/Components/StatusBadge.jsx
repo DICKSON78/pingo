@@ -9,6 +9,13 @@ const styles = {
     pending: 'badge badge-gray',
     purchase: 'badge badge-primary',
     sms_sent: 'badge badge-info',
+    otp_sent: 'badge badge-info',
+    voice_otp: 'badge badge-info',
+    voice_call: 'badge badge-info',
+    delivered: 'badge badge-success',
+    undelivered: 'badge badge-danger',
+    sending: 'badge badge-warning',
+    unknown: 'badge badge-gray',
     refund: 'badge badge-warning',
     adjustment: 'badge badge-purple',
 };

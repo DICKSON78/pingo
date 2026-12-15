@@ -5,7 +5,7 @@ import DeleteUserForm from './Partials/DeleteUserForm';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm';
 
-export default function Edit({ mustVerifyEmail, status }) {
+export default function Edit({ mustVerifyEmail, status, deleteConfirmation = 'password' }) {
     return (
         <AuthenticatedLayout>
             <Head title="Profile" />
@@ -32,7 +32,7 @@ export default function Edit({ mustVerifyEmail, status }) {
                 </section>
 
                 <section className="card">
-                    <DeleteUserForm className="max-w-xl" />
+                    <DeleteUserForm className="max-w-xl" confirmWith={deleteConfirmation} />
                 </section>
 
                 <p className="text-center text-xs text-muted">Powered by Pingo</p>

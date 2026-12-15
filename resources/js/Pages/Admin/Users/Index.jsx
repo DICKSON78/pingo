@@ -113,7 +113,7 @@ export default function AdminUsersIndex({ users }) {
 
                 <div className="notice">
                     <Icon name="GearSix" size={18} />
-                    <span>Administrator area — credit top-ups are recorded in the customer's transaction history.</span>
+                    <span>Administrator area. Credit top-ups are recorded in the customer's transaction history.</span>
                 </div>
 
                 <div className="re-table-wrap">

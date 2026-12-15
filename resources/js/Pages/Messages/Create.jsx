@@ -3,8 +3,12 @@ import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
+import ContactPicker, { emptySelection, selectionCount } from '@/Components/ContactPicker';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { smsSegments } from '@/lib/smsSegments';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import axios from 'axios';
+import { useEffect, useMemo, useState } from 'react';
 
 function toLocalInput(date) {
     const offset = date.getTimezoneOffset();
@@ -12,50 +16,152 @@ function toLocalInput(date) {
     return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 16);
 }
 
-export default function MessagesCreate({ contacts, contactLists, templates, senderNames, whatsappTemplates, credits, gatewayConfigured }) {
+const ESTIMATE_DEBOUNCE_MS = 400;
+
+export default function MessagesCreate({ contactsTotal, contactLists, templates, senderNames, whatsappTemplates, credits, gatewayConfigured, testMode = false, preselectedGroupId = null, pricing }) {
     const form = useForm({
         body: '',
         channel: 'sms',
         sender_name: senderNames?.[0]?.name ?? '',
         whatsapp_template_id: '',
         template_params: '',
-        contacts: [],
-        contact_lists: [],
+        // Opened from a group's "Send message" button: that group starts selected.
+        contact_lists: contactLists.some((list) => list.id === preselectedGroupId) ? [preselectedGroupId] : [],
         phone_numbers: '',
         template_id: '',
         scheduled_at: '',
     });
+    const [selection, setSelection] = useState(emptySelection);
+    const [estimate, setEstimate] = useState(null);
+    const [estimating, setEstimating] = useState(false);
+    const [newGroupName, setNewGroupName] = useState('');
+    const [savingGroup, setSavingGroup] = useState(false);
+    const [groupError, setGroupError] = useState('');
+    const hasPickedContacts = selection.all || selection.selected.length > 0;
 
-    const toggle = (field, id) => {
-        const selected = form.data[field].includes(id)
-            ? form.data[field].filter((item) => item !== id)
-            : [...form.data[field], id];
+    const saveSelectionAsGroup = () => {
+        setGroupError('');
+        setSavingGroup(true);
+        const name = newGroupName.trim();
 
-        form.setData(field, selected);
+        router.post(
+            route('contact-lists.from-selection'),
+            {
+                name,
+                all_contacts: selection.all,
+                contacts: selection.all ? [] : selection.selected,
+                excluded_contacts: selection.all ? selection.excluded : [],
+            },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                only: ['contactLists', 'flash', 'errors'],
+                onSuccess: (page) => {
+                    // The new group now holds these contacts: select the group instead of the individual picks.
+                    const created = page.props.contactLists.find((list) => list.name === name);
+                    if (created) {
+                        form.setData('contact_lists', [...new Set([...form.data.contact_lists, created.id])]);
+                        setSelection(emptySelection);
+                    }
+                    setNewGroupName('');
+                },
+                onError: (errors) => setGroupError(errors.name || errors.contacts || 'The group could not be created.'),
+                onFinish: () => setSavingGroup(false),
+            },
+        );
     };
 
-    const manualNumbers = form.data.phone_numbers
-        .split(/[\n,]+/)
-        .map((value) => value.trim())
-        .filter(Boolean);
+    const toggleList = (id) => {
+        const selected = form.data.contact_lists.includes(id)
+            ? form.data.contact_lists.filter((item) => item !== id)
+            : [...form.data.contact_lists, id];
 
-    const selectedContactPhones = contacts
-        .filter((contact) => form.data.contacts.includes(contact.id))
-        .map((contact) => contact.phone_number);
+        form.setData('contact_lists', selected);
+    };
 
-    const estimatedRecipients =
-        new Set([...selectedContactPhones, ...manualNumbers]).size +
+    const manualNumbers = useMemo(
+        () =>
+            form.data.phone_numbers
+                .split(/[\n,]+/)
+                .map((value) => value.trim())
+                .filter(Boolean),
+        [form.data.phone_numbers],
+    );
+
+    const audience = useMemo(
+        () => ({
+            all_contacts: selection.all,
+            contacts: selection.all ? [] : selection.selected,
+            excluded_contacts: selection.all ? selection.excluded : [],
+            contact_lists: form.data.contact_lists,
+            phone_numbers: manualNumbers,
+        }),
+        [selection, form.data.contact_lists, manualNumbers],
+    );
+
+    const hasAudience =
+        selection.all || selection.selected.length > 0 || form.data.contact_lists.length > 0 || manualNumbers.length > 0;
+
+    const segments = smsSegments(form.data.body);
+    const isSms = form.data.channel === 'sms';
+    const localCreditsPerRecipient = isSms
+        ? (pricing.metered ? Math.max(segments.segments, 1) : 1) * pricing.smsCreditsPerPart
+        : pricing.whatsappCredits;
+
+    // Rough count while the server works out the exact, de-duplicated number.
+    const roughRecipients =
+        selectionCount(selection, contactsTotal) +
+        manualNumbers.length +
         contactLists
             .filter((list) => form.data.contact_lists.includes(list.id))
             .reduce((total, list) => total + list.contacts_count, 0);
 
+    useEffect(() => {
+        if (!hasAudience) {
+            setEstimate(null);
+            setEstimating(false);
+
+            return undefined;
+        }
+
+        const controller = new AbortController();
+        setEstimating(true);
+        const timer = setTimeout(() => {
+            axios
+                .post(route('messages.estimate'), { ...audience, body: form.data.body, channel: form.data.channel }, { signal: controller.signal })
+                .then((response) => {
+                    setEstimate(response.data);
+                    setEstimating(false);
+                })
+                .catch((error) => {
+                    if (!axios.isCancel(error)) {
+                        setEstimate(null);
+                        setEstimating(false);
+                    }
+                });
+        }, ESTIMATE_DEBOUNCE_MS);
+
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [audience, hasAudience, form.data.body, form.data.channel]);
+
+    const recipients = estimate ? estimate.recipients : roughRecipients;
+    const creditsRequired = estimate ? estimate.credits_required : roughRecipients * localCreditsPerRecipient;
+    const notEnoughCredits = creditsRequired > credits;
+
     const submit = (event) => {
         event.preventDefault();
 
+        // Inertia's transform() returns nothing, so it is called on its own before post().
         form.transform((data) => ({
             ...data,
-            phone_numbers: manualNumbers,
-        })).post(route('messages.store'));
+            ...audience,
+            // The picker gives local wall-clock time; send an exact instant so the server schedules it correctly.
+            scheduled_at: data.scheduled_at ? new Date(data.scheduled_at).toISOString() : '',
+        }));
+        form.post(route('messages.store'));
     };
 
     return (
@@ -79,7 +185,17 @@ export default function MessagesCreate({ contacts, contactLists, templates, send
                     </div>
                 </div>
 
-                <form onSubmit={submit} className="grid gap-5 lg:grid-cols-3">
+                {testMode && (
+                    <div className="notice error">
+                        <Icon name="WarningCircle" size={16} />
+                        <span>
+                            Test mode: messages are written to the log and marked as sent, but never reach a phone.
+                            Set SMS_GATEWAY=pingo in .env to send real SMS.
+                        </span>
+                    </div>
+                )}
+
+                <form onSubmit={submit} className="grid gap-5 *:min-w-0 lg:grid-cols-3">
                     <div className="space-y-5 lg:col-span-2">
                         <section className="card">
                             <div className="card-header">
@@ -198,7 +314,13 @@ export default function MessagesCreate({ contacts, contactLists, templates, send
                                         value={form.data.body}
                                         onChange={(event) => form.setData('body', event.target.value)}
                                     />
-                                    <p className="form-hint">{form.data.body.length} characters</p>
+                                    {isSms && (
+                                        <p className="form-hint" aria-live="polite">
+                                            {segments.length} characters, {segments.segments} {segments.segments === 1 ? 'part' : 'parts'}
+                                            {segments.encoding === 'unicode' ? ' (special characters: 70 per part, 63 when split)' : ' (160 per part, 153 when split)'}
+                                            {segments.segments > 0 && `, ${segments.remaining} left in this part`}
+                                        </p>
+                                    )}
                                     <InputError message={form.errors.body} />
                                 </div>
 
@@ -227,23 +349,30 @@ export default function MessagesCreate({ contacts, contactLists, templates, send
                                 </h3>
                             </div>
 
-                            <div className="grid gap-5 sm:grid-cols-2">
+                            <div className="grid gap-5 *:min-w-0 sm:grid-cols-2">
                                 <div>
-                                    <InputLabel value="Contact lists" />
-                                    <div className="mt-2 max-h-48 space-y-2 overflow-y-auto rounded-inner border border-border p-3">
+                                    <div className="flex items-center justify-between">
+                                        <InputLabel value="Groups" />
+                                        <Link href={route('contact-lists.index')} className="text-xs text-link">
+                                            Manage groups
+                                        </Link>
+                                    </div>
+                                    <div className="mt-2 max-h-64 space-y-2 overflow-y-auto rounded-inner border border-border p-3">
                                         {contactLists.length === 0 && (
-                                            <p className="text-sm text-muted">No lists yet.</p>
+                                            <p className="text-sm text-muted">
+                                                No groups yet. Pick contacts on the right and save them as a group.
+                                            </p>
                                         )}
                                         {contactLists.map((list) => (
                                             <label key={list.id} className="form-check">
                                                 <input
                                                     type="checkbox"
                                                     checked={form.data.contact_lists.includes(list.id)}
-                                                    onChange={() => toggle('contact_lists', list.id)}
+                                                    onChange={() => toggleList(list.id)}
                                                     className="form-check-input"
                                                 />
                                                 <span className="flex-1">{list.name}</span>
-                                                <span className="text-xs text-muted">{list.contacts_count}</span>
+                                                <span className="text-xs text-muted">{list.contacts_count.toLocaleString()}</span>
                                             </label>
                                         ))}
                                     </div>
@@ -252,24 +381,44 @@ export default function MessagesCreate({ contacts, contactLists, templates, send
 
                                 <div>
                                     <InputLabel value="Individual contacts" />
-                                    <div className="mt-2 max-h-48 space-y-2 overflow-y-auto rounded-inner border border-border p-3">
-                                        {contacts.length === 0 && (
-                                            <p className="text-sm text-muted">No contacts yet.</p>
-                                        )}
-                                        {contacts.map((contact) => (
-                                            <label key={contact.id} className="form-check">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={form.data.contacts.includes(contact.id)}
-                                                    onChange={() => toggle('contacts', contact.id)}
-                                                    className="form-check-input"
-                                                />
-                                                <span className="min-w-0 flex-1 truncate">{contact.name}</span>
-                                                <span className="text-xs text-muted">{contact.phone_number}</span>
-                                            </label>
-                                        ))}
+                                    <div className="mt-2">
+                                        <ContactPicker
+                                            value={selection}
+                                            onChange={setSelection}
+                                            contactsTotal={contactsTotal}
+                                            error={form.errors.contacts || form.errors.excluded_contacts || form.errors.all_contacts}
+                                        />
                                     </div>
-                                    <InputError message={form.errors.contacts} />
+                                    {hasPickedContacts && (
+                                        <div className="mt-3 space-y-1">
+                                            <InputLabel htmlFor="new_group_name" value="Save these contacts as a group" />
+                                            <div className="flex gap-2">
+                                                <TextInput
+                                                    id="new_group_name"
+                                                    className="block w-full"
+                                                    placeholder="e.g. Customers Arusha"
+                                                    value={newGroupName}
+                                                    onChange={(event) => setNewGroupName(event.target.value)}
+                                                    onKeyDown={(event) => {
+                                                        if (event.key === 'Enter') {
+                                                            event.preventDefault();
+                                                            if (newGroupName.trim() !== '') saveSelectionAsGroup();
+                                                        }
+                                                    }}
+                                                />
+                                                <button
+                                                    type="button"
+                                                    className="btn-outline shrink-0"
+                                                    disabled={savingGroup || newGroupName.trim() === ''}
+                                                    onClick={saveSelectionAsGroup}
+                                                >
+                                                    <Icon name="Plus" size={14} />
+                                                    Create group
+                                                </button>
+                                            </div>
+                                            <InputError message={groupError} />
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 
@@ -283,6 +432,7 @@ export default function MessagesCreate({ contacts, contactLists, templates, send
                                     value={form.data.phone_numbers}
                                     onChange={(event) => form.setData('phone_numbers', event.target.value)}
                                 />
+                                <p className="form-hint">Numbers in Kenya (+254), Tanzania (+255) and Uganda (+256).</p>
                                 <InputError message={form.errors.phone_numbers} />
                                 <InputError message={form.errors.recipients} />
                                 <InputError message={form.errors.template_id} />
@@ -299,35 +449,56 @@ export default function MessagesCreate({ contacts, contactLists, templates, send
                                 Summary
                             </h3>
                         </div>
-                        <div className="space-y-3 text-sm">
+                        <div className="space-y-3 text-sm" aria-live="polite">
                             <div className="flex items-center justify-between">
                                 <span className="text-muted">Available credits</span>
-                                <span className="font-semibold text-ink">{credits}</span>
+                                <span className="font-semibold text-ink">{credits.toLocaleString()}</span>
                             </div>
                             <div className="flex items-center justify-between">
-                                <span className="text-muted">Estimated recipients</span>
-                                <span className="font-semibold text-ink">{estimatedRecipients}</span>
+                                <span className="text-muted">Recipients</span>
+                                <span className="font-semibold text-ink">
+                                    {recipients.toLocaleString()}
+                                    {estimating && <span className="ml-1 text-xs font-normal text-muted">checking</span>}
+                                </span>
+                            </div>
+                            {isSms && (
+                                <div className="flex items-center justify-between">
+                                    <span className="text-muted">Parts per message</span>
+                                    <span className="font-semibold text-ink">{Math.max(segments.segments, 1)}</span>
+                                </div>
+                            )}
+                            <div className="flex items-center justify-between">
+                                <span className="text-muted">Credits per recipient</span>
+                                <span className="font-semibold text-ink">{estimate ? estimate.credits_per_recipient : localCreditsPerRecipient}</span>
                             </div>
                             <div className="flex items-center justify-between border-t border-border pt-3">
                                 <span className="text-muted">Credits needed</span>
-                                <span className="badge badge-primary text-base">{estimatedRecipients}</span>
+                                <span className="badge badge-primary text-base">{creditsRequired.toLocaleString()}</span>
                             </div>
                         </div>
-                        {estimatedRecipients > credits && (
+                        {estimate?.skipped > 0 && (
+                            <div className="notice mt-4">
+                                <Icon name="Info" size={16} />
+                                <span>
+                                    {estimate.skipped.toLocaleString()} {estimate.skipped === 1 ? 'number is' : 'numbers are'} outside the supported countries or not valid and will be skipped.
+                                </span>
+                            </div>
+                        )}
+                        {notEnoughCredits && (
                             <div className="notice error mt-4">
                                 <Icon name="WarningCircle" size={16} />
-                                You need more credits to send this campaign.
+                                You need {(creditsRequired - credits).toLocaleString()} more credits to send this campaign.
                             </div>
                         )}
                         <div className="mt-5 flex flex-col gap-2">
                             <PrimaryButton
                                 type="submit"
                                 className="w-full"
-                                disabled={form.processing || estimatedRecipients === 0}
+                                disabled={form.processing || !hasAudience || recipients === 0 || notEnoughCredits}
                             >
                                 {form.data.scheduled_at ? 'Schedule campaign' : 'Send now'}
                             </PrimaryButton>
-                            <Link href={route('contacts.index')} className="text-center text-xs font-semibold text-primary-dark hover:underline">
+                            <Link href={route('contacts.index')} className="text-link self-center text-xs">
                                 Manage contacts
                             </Link>
                         </div>

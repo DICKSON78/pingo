@@ -9,7 +9,7 @@ import TextInput from '@/Components/TextInput';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm } from '@inertiajs/react';
 
-export default function OtpIndex({ requests, senderNames, gatewayConfigured }) {
+export default function OtpIndex({ requests, senderNames, gatewayConfigured, creditsPerOtp = 0 }) {
     const sendForm = useForm({ phone_number: '', channel: 'sms', brand_name: 'Pingo', sender_name: senderNames?.[0] ?? '', email_address: '' });
     const verifyForm = useForm({ code: '', phone_number: '' });
 
@@ -59,7 +59,7 @@ export default function OtpIndex({ requests, senderNames, gatewayConfigured }) {
                                 <div className="form-field">
                                     <InputLabel htmlFor="otp_sender" value="Sender name" />
                                     <select id="otp_sender" className="form-select" value={sendForm.data.sender_name} onChange={(e) => sendForm.setData('sender_name', e.target.value)}>
-                                        <option value="">System sender (free)</option>
+                                        <option value="">System sender</option>
                                         {senderNames.map((name) => <option key={name} value={name}>{name}</option>)}
                                     </select>
                                     {!gatewayConfigured && (
@@ -83,7 +83,12 @@ export default function OtpIndex({ requests, senderNames, gatewayConfigured }) {
                                     <InputError message={sendForm.errors.email_address} />
                                 </div>
                             </div>
-                            <PrimaryButton type="submit" disabled={sendForm.processing}>Send OTP</PrimaryButton>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <PrimaryButton type="submit" disabled={sendForm.processing}>Send OTP</PrimaryButton>
+                                <span className="text-xs text-muted">
+                                    {creditsPerOtp > 0 ? `${creditsPerOtp} ${creditsPerOtp === 1 ? 'credit' : 'credits'} per passcode, refunded if it cannot be sent.` : 'Passcodes are free.'}
+                                </span>
+                            </div>
                         </form>
                     </section>
 

@@ -1,4 +1,5 @@
 import DataTable from '@/Components/DataTable';
+import { useConfirm } from '@/Components/ConfirmDialog';
 import Icon from '@/Components/Icon';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
@@ -50,6 +51,7 @@ function TemplateForm({ item, onClose }) {
 }
 
 export default function TemplatesIndex({ templates }) {
+    const confirm = useConfirm();
     const [showForm, setShowForm] = useState(false);
     const [editingItem, setEditingItem] = useState(null);
     const closeForm = () => { setShowForm(false); setEditingItem(null); };
@@ -68,8 +70,8 @@ export default function TemplatesIndex({ templates }) {
                     <button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-primary hover:bg-primary-light" title="Edit" onClick={() => { setEditingItem(item); setShowForm(true); }}>
                         <Icon name="FileText" size={14} />
                     </button>
-                    <button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger hover:bg-danger/10" title="Delete" onClick={() => {
-                        if (window.confirm(`Delete the template "${item.name}"?`)) {
+                    <button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger hover:bg-danger/10" title="Delete" onClick={async () => {
+                        if (await confirm({ title: `Delete the template "${item.name}"?`, message: 'Saved messages already sent are not affected.', confirmLabel: 'Delete template' })) {
                             router.delete(route('templates.destroy', item.id), { preserveScroll: true });
                         }
                     }}>

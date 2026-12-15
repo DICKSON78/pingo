@@ -1,11 +1,20 @@
 import TableIcon from '@/Components/TableIcon';
+import PillTabs from '@/Components/PillTabs';
 import Icon from '@/Components/Icon';
 import Pagination from '@/Components/Pagination';
 import SmsStatusBadge from '@/Components/SmsStatusBadge';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 
-export default function MessageShow({ message, recipients }) {
+function formatTime(value) {
+    return value ? new Date(value).toLocaleString() : null;
+}
+
+export default function MessageShow({ message, recipients, statuses, statusFilter }) {
+    const filterBy = (status) => {
+        router.get(route('messages.show', message.id), status ? { status } : {}, { preserveScroll: true, preserveState: true, only: ['recipients', 'statusFilter'] });
+    };
+
     return (
         <AuthenticatedLayout>
             <Head title={`Campaign #${message.id}`} />
@@ -40,24 +49,37 @@ export default function MessageShow({ message, recipients }) {
                         <SmsStatusBadge status={message.status} />
                     </div>
                     <p className="whitespace-pre-wrap text-ink">{message.body}</p>
-                    <div className="mt-5 grid gap-3 border-t border-border pt-5 sm:grid-cols-4">
+                    <div className="mt-5 grid gap-3 border-t border-border pt-5 sm:grid-cols-3 lg:grid-cols-6">
                         <div className="view-tile">
                             <p className="view-tile-label">Recipients</p>
-                            <p className="view-tile-value">{message.recipient_count}</p>
+                            <p className="view-tile-value">{message.recipient_count.toLocaleString()}</p>
+                        </div>
+                        <div className="view-tile">
+                            <p className="view-tile-label">Sent</p>
+                            <p className="view-tile-value">{message.sent_count.toLocaleString()}</p>
                         </div>
                         <div className="view-tile">
                             <p className="view-tile-label">Delivered</p>
-                            <p className="view-tile-value">{message.sent_count}</p>
+                            <p className="view-tile-value">{(message.delivered_count ?? 0).toLocaleString()}</p>
+                        </div>
+                        <div className="view-tile">
+                            <p className="view-tile-label">Undelivered</p>
+                            <p className="view-tile-value">{(message.undelivered_count ?? 0).toLocaleString()}</p>
                         </div>
                         <div className="view-tile">
                             <p className="view-tile-label">Failed</p>
-                            <p className="view-tile-value">{message.failed_count}</p>
+                            <p className="view-tile-value">{message.failed_count.toLocaleString()}</p>
                         </div>
                         <div className="view-tile">
                             <p className="view-tile-label">Credits used</p>
-                            <p className="view-tile-value">{message.credits_used}</p>
+                            <p className="view-tile-value">{message.credits_used.toLocaleString()}</p>
                         </div>
                     </div>
+                    {message.segment_count > 1 && (
+                        <p className="form-hint mt-3">
+                            Sent in {message.segment_count} parts, {message.credits_per_recipient} credits per recipient.
+                        </p>
+                    )}
                 </section>
 
                 <section className="re-table-wrap">
@@ -68,7 +90,20 @@ export default function MessageShow({ message, recipients }) {
                             </span>
                             Delivery report
                         </h3>
-                        <span className="text-xs text-muted">{recipients.total} records</span>
+                        <span className="text-xs text-muted">{recipients.total.toLocaleString()} records</span>
+                    </div>
+                    <div className="px-5 pb-4">
+                        <PillTabs
+                            label="Filter by status"
+                            value={statusFilter ?? null}
+                            onChange={filterBy}
+                            items={[
+                                { value: null, label: 'All', count: statuses.reduce((total, item) => total + item.count, 0) },
+                                ...statuses
+                                    .filter((item) => item.count > 0 || item.value === statusFilter)
+                                    .map((item) => ({ value: item.value, label: item.label, count: item.count })),
+                            ]}
+                        />
                     </div>
                     <div className="overflow-x-auto">
                         <table className="re-table">
@@ -76,20 +111,20 @@ export default function MessageShow({ message, recipients }) {
                                 <tr>
                                     <th><span className="table-col"><TableIcon label="Phone number" /><span>Phone number</span></span></th>
                                     <th><span className="table-col"><TableIcon label="Status" /><span>Status</span></span></th>
-                                    <th><span className="table-col"><TableIcon label="Gateway ID" /><span>Gateway ID</span></span></th>
-                                    <th><span className="table-col"><TableIcon label="Error" /><span>Error</span></span></th>
+                                    <th><span className="table-col"><TableIcon label="Reason" /><span>Reason</span></span></th>
                                     <th><span className="table-col"><TableIcon label="Sent at" /><span>Sent at</span></span></th>
+                                    <th><span className="table-col"><TableIcon label="Delivered at" /><span>Last update</span></span></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {recipients.data.map((recipient) => (
                                     <tr key={recipient.id}>
                                         <td className="font-medium">{recipient.phone_number}</td>
-                                        <td><SmsStatusBadge status={recipient.status} /></td>
-                                        <td className="text-xs text-muted">{recipient.gateway_message_id ?? '—'}</td>
-                                        <td className="text-xs text-danger">{recipient.error ?? '—'}</td>
+                                        <td><SmsStatusBadge status={recipient.status} label={recipient.status_label} /></td>
+                                        <td className="max-w-xs text-xs text-muted">{recipient.error ?? ''}</td>
+                                        <td className="text-muted">{formatTime(recipient.sent_at) ?? 'Not sent'}</td>
                                         <td className="text-muted">
-                                            {recipient.sent_at ? new Date(recipient.sent_at).toLocaleString() : '—'}
+                                            {formatTime(recipient.delivered_at) ?? formatTime(recipient.status_updated_at) ?? ''}
                                         </td>
                                     </tr>
                                 ))}

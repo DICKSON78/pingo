@@ -1,4 +1,12 @@
 const paths = {
+    ArrowsClockwise: (
+        <>
+            <path d="M20 11a8 8 0 0 0-14.5-4.5L3 9" />
+            <path d="M3 4v5h5" />
+            <path d="M4 13a8 8 0 0 0 14.5 4.5L21 15" />
+            <path d="M21 20v-5h-5" />
+        </>
+    ),
     SquaresFour: (
         <>
             <rect x="3" y="3" width="7" height="7" rx="1.5" />

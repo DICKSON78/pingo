@@ -1,4 +1,5 @@
 import TableToolbar from '@/Components/TableToolbar';
+import { useConfirm } from '@/Components/ConfirmDialog';
 import TableIcon from '@/Components/TableIcon';
 import Icon from '@/Components/Icon';
 import InputError from '@/Components/InputError';
@@ -9,7 +10,8 @@ import TextInput from '@/Components/TextInput';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router, useForm } from '@inertiajs/react';
 
-export default function AdminCapitalIndex({ capitals, totalCapital, totalPaidPurchases, pendingPurchasesTotal, walletBalance, pingoCredits }) {
+export default function AdminCapitalIndex({ capitals, totalCapital, totalPaidPurchases, pendingPurchasesTotal, walletBalance, allocatedCredits = 0, unallocatedCredits, pingoCredits }) {
+    const confirm = useConfirm();
     const form = useForm({ amount: '', note: '' });
 
     const submit = (event) => {
@@ -20,8 +22,8 @@ export default function AdminCapitalIndex({ capitals, totalCapital, totalPaidPur
         });
     };
 
-    const remove = (item) => {
-        if (window.confirm('Remove this capital entry?')) {
+    const remove = async (item) => {
+        if (await confirm({ title: 'Remove this capital entry?', message: 'The entry is deleted from the capital ledger.', confirmLabel: 'Remove entry' })) {
             router.delete(route('admin.capital.destroy', item.id), { preserveScroll: true });
         }
     };
@@ -67,18 +69,42 @@ export default function AdminCapitalIndex({ capitals, totalCapital, totalPaidPur
                         <button
                             type="button"
                             className="btn-outline btn-xs"
+                            disabled={!unallocatedCredits}
                             onClick={() => router.post(route('admin.capital.sync'), {}, { preserveScroll: true })}
                         >
-                            Sync balance
+                            Claim unallocated credits
                         </button>
                     </div>
-                    <p className="pocket-copy">
-                        Provider wallet: <strong>{walletBalance ?? 'unavailable'}</strong> SMS credits ·
-                        Pingo wallet: <strong>{pingoCredits}</strong> credits
-                    </p>
-                    <p className="form-hint">
-                        Click sync to replace the Pingo balance with the real wallet balance. SMS are
-                        sent from this wallet using your approved sender names.
+                    <div className="grid gap-3 sm:grid-cols-4">
+                        <div className="view-tile">
+                            <p className="view-tile-label">Provider account</p>
+                            <p className="view-tile-value">{walletBalance === undefined ? 'Loading…' : walletBalance === null ? 'Unavailable' : Number(walletBalance).toLocaleString()}</p>
+                        </div>
+                        <div className="view-tile">
+                            <p className="view-tile-label">Owned by users</p>
+                            <p className="view-tile-value">{Number(allocatedCredits).toLocaleString()}</p>
+                        </div>
+                        <div className="view-tile">
+                            <p className="view-tile-label">Unallocated</p>
+                            <p className="view-tile-value">{unallocatedCredits === undefined ? 'Loading…' : unallocatedCredits === null ? 'Unavailable' : Number(unallocatedCredits).toLocaleString()}</p>
+                        </div>
+                        <div className="view-tile">
+                            <p className="view-tile-label">Your wallet</p>
+                            <p className="view-tile-value">{Number(pingoCredits).toLocaleString()}</p>
+                        </div>
+                    </div>
+                    {walletBalance != null && allocatedCredits > walletBalance && (
+                        <div className="notice error mt-4">
+                            <Icon name="WarningCircle" size={16} />
+                            <span>
+                                Users hold {(allocatedCredits - walletBalance).toLocaleString()} more credits than the provider account has.
+                                Top up the provider account so every user's credits can be sent.
+                            </span>
+                        </div>
+                    )}
+                    <p className="form-hint mt-3">
+                        Every credit in a user's wallet is backed by an SMS in the provider account. Credits customers bought are
+                        theirs alone. Only unallocated SMS, the ones no user owns, can be claimed by you or given out as top-ups.
                     </p>
                 </section>
 
@@ -123,8 +149,8 @@ export default function AdminCapitalIndex({ capitals, totalCapital, totalPaidPur
                                 {capitals.data.map((item) => (
                                     <tr key={item.id}>
                                         <td className="font-semibold text-primary-dark">{Number(item.amount).toLocaleString()} TZS</td>
-                                        <td>{item.note ?? '—'}</td>
-                                        <td>{item.user?.name ?? '—'}</td>
+                                        <td>{item.note ?? 'No note'}</td>
+                                        <td>{item.user?.name ?? 'Unknown'}</td>
                                         <td className="text-muted">{new Date(item.created_at).toLocaleString()}</td>
                                         <td className="text-right">
                                             <button type="button" className="action-btn hover:!border-danger hover:!text-danger" onClick={() => remove(item)} title="Remove">

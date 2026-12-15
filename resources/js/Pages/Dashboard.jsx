@@ -7,7 +7,7 @@ export default function Dashboard({ stats, recentMessages, recentTransactions, i
     const tiles = [
         { label: 'Available Credits', value: stats.credits, icon: 'Wallet', tone: 'primary', footer: <>SMS balance for your campaigns</> },
         { label: 'Contacts', value: stats.contacts, icon: 'AddressBook', tone: 'info', footer: <>Saved message recipients</> },
-        { label: 'Contact Lists', value: stats.contactLists, icon: 'UsersThree', tone: 'violet', footer: <>Groups for bulk campaigns</> },
+        { label: 'Groups', value: stats.contactLists, icon: 'UsersThree', tone: 'violet', footer: <>Groups for bulk campaigns</> },
         { label: 'Campaigns', value: stats.messages, icon: 'ChatCircleDots', tone: 'info', footer: <>All messages created</> },
         { label: 'Messages Sent', value: stats.sentMessages, icon: 'PaperPlaneTilt', tone: 'success', footer: <>Successfully delivered</> },
         ...(isAdmin
@@ -99,7 +99,7 @@ export default function Dashboard({ stats, recentMessages, recentTransactions, i
                                 </span>
                                 Recent campaigns
                             </h3>
-                            <Link href={route('messages.index')} className="text-xs font-semibold text-primary-dark hover:underline">
+                            <Link href={route('messages.index')} className="text-xs text-link">
                                 View all
                             </Link>
                         </div>
@@ -137,7 +137,7 @@ export default function Dashboard({ stats, recentMessages, recentTransactions, i
                                 </span>
                                 Credit activity
                             </h3>
-                            <Link href={route('transactions.index')} className="text-xs font-semibold text-primary-dark hover:underline">
+                            <Link href={route('transactions.index')} className="text-xs text-link">
                                 View all
                             </Link>
                         </div>
@@ -170,7 +170,7 @@ export default function Dashboard({ stats, recentMessages, recentTransactions, i
                     <div className="notice">
                         <Icon name="GearSix" size={18} />
                         <span>You are signed in as an administrator.</span>
-                        <Link href={route('admin.users.index')} className="font-semibold text-primary-dark hover:underline">
+                        <Link href={route('admin.users.index')} className="text-link">
                             Manage customer credits
                         </Link>
                     </div>

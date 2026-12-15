@@ -47,8 +47,8 @@ Then edit `.env`:
 | --- | --- |
 | `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | The database and user from step 2. |
 | `APP_URL` | Leave as `http://localhost:8000` unless you serve the app elsewhere. |
-| `SMS_GATEWAY` | `log` (the default) writes messages to `storage/logs/laravel.log` instead of sending them. Use `textify` to send real SMS. |
-| `TEXTIFY_API_KEY`, `TEXTIFY_WEBHOOK_SECRET` | Needed to send real SMS (`SMS_GATEWAY=textify`) and for features that call Textify directly: sender names, buying credits, OTP and voice. Without a key those pages still load, but the buy-credit buttons stay disabled and no sender names are offered. |
+| `SMS_GATEWAY` | `log` (the default) writes messages to `storage/logs/laravel.log` instead of sending them. Use `pingo` to send real SMS (`textify` also works). |
+| `TEXTIFY_API_KEY`, `TEXTIFY_WEBHOOK_SECRET` | Needed to send real SMS (`SMS_GATEWAY=pingo`) and for features that call Textify directly: sender names, buying credits, OTP and voice. Without a key those pages still load, but the buy-credit buttons stay disabled and no sender names are offered. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Only needed for "Continue with Google". See [Google sign-in](#google-sign-in). |
 
 ### 4. Create the tables and demo data
@@ -90,6 +90,31 @@ php artisan test
 ```
 
 The tests use an in-memory SQLite database, so they never touch your `pingo` database. Format PHP code with `vendor/bin/pint` before committing.
+
+## Production: caching and CDN
+
+On every deploy, build the assets and cache Laravel's configuration, routes, events and views:
+
+```bash
+npm ci && npm run build
+php artisan migrate --force
+php artisan optimize
+```
+
+Run `php artisan optimize:clear` if you change `.env` on the server, then `php artisan optimize` again.
+
+**Browser caching.** Vite fingerprints everything in `public/build/assets` (CSS, JS, fonts and images), so those files can be cached for a year. `public/.htaccess` sets these headers and turns on compression for Apache. On Nginx, add the equivalent:
+
+```nginx
+location /build/assets/ {
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    add_header Access-Control-Allow-Origin "*";
+}
+gzip on;
+gzip_types text/css text/javascript application/javascript application/json image/svg+xml;
+```
+
+**CDN.** Point a CDN (for example Cloudflare, CloudFront or Bunny) at your Pingo domain, set `ASSET_URL` to the CDN address in `.env`, then run `npm run build` and `php artisan optimize`. All assets are then served from the CDN; pages and the API still come from Pingo. Let the CDN pass the `Access-Control-Allow-Origin` header through, or fonts will not load from it.
 
 ## Troubleshooting
 

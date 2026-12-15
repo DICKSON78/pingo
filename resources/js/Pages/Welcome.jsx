@@ -1,17 +1,26 @@
+import BrandLogo from '@/Components/BrandLogo';
 import Icon from '@/Components/Icon';
 import { Head, Link } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import africaWomanPhoto from '../../images/africa-woman.webp';
+import dashboardPhoto from '../../images/dashboard.webp';
+import africaPhonePhoto from '../../images/africa-phone.webp';
+import tanzaniaDarPhoto from '../../images/tanzania-dar.webp';
+import tanzaniaArushaPhoto from '../../images/tanzania-arusha.webp';
+import tanzaniaZanzibarPhoto from '../../images/tanzania-zanzibar.webp';
+import tanzaniaSmartphonePhoto from '../../images/tanzania-smartphone.webp';
+import tanzaniaMarketPhoto from '../../images/tanzania-market.webp';
 
 const photos = {
-    hero: '/images/real/africa-woman.jpg',
-    dashboard: '/images/real/dashboard.png',
-    phone: '/images/real/africa-phone.jpg',
-    dar: '/images/real/tanzania-dar.jpg',
-    arusha: '/images/real/tanzania-arusha.jpg',
-    zanzibar: '/images/real/tanzania-zanzibar.jpg',
-    platformBg: '/images/real/tanzania-dar.jpg',
-    platformCall: '/images/real/tanzania-smartphone.jpg',
-    platformDesk: '/images/real/tanzania-market.jpg',
+    hero: africaWomanPhoto,
+    dashboard: dashboardPhoto,
+    phone: africaPhonePhoto,
+    dar: tanzaniaDarPhoto,
+    arusha: tanzaniaArushaPhoto,
+    zanzibar: tanzaniaZanzibarPhoto,
+    platformBg: tanzaniaDarPhoto,
+    platformCall: tanzaniaSmartphonePhoto,
+    platformDesk: tanzaniaMarketPhoto,
 };
 
 const languages = ['Kiswahili', 'English', 'Arabic', 'French'];
@@ -38,10 +47,10 @@ const steps = [
 
 const faqs = [
     { q: 'What is bulk SMS?', a: 'Bulk SMS means writing one message and sending it to thousands of phone numbers at the same time, from one dashboard.' },
-    { q: 'What can I send with Pingo?', a: 'SMS, WhatsApp template messages, voice call-outs and one-time passcodes — all from one dashboard.' },
+    { q: 'What can I send with Pingo?', a: 'SMS, WhatsApp template messages, voice call-outs and one-time passcodes, all from one dashboard.' },
     { q: 'How do credits work?', a: 'Buy a package, and credits are added to your wallet once your payment is confirmed. Each SMS recipient costs one credit.' },
     { q: 'Can my developers integrate Pingo?', a: 'Yes. Create an API token in the Developer API page and call the versioned REST endpoints with a bearer token.' },
-    { q: 'What is a sender name?', a: 'It is the name your customers see as the sender of your SMS — usually your business name, for example PINGO. They recognise it instantly instead of seeing a random number.' },
+    { q: 'What is a sender name?', a: 'It is the name your customers see as the sender of your SMS, usually your business name, for example PINGO. They recognise it instantly instead of seeing a random number.' },
     { q: 'Can I use my own sender name?', a: 'Yes. Request an approved sender name in the dashboard and select it when you compose a campaign.' },
     { q: 'How do I top up?', a: 'Choose a package and complete the payment prompt sent to your phone. Credits arrive as soon as payment is confirmed.' },
     { q: 'Which networks can I message?', a: 'Send to all major local networks from one dashboard.' },
@@ -103,7 +112,7 @@ export default function Welcome({ canLogin, canRegister, packages }) {
 
     return (
         <>
-            <Head title="Pingo — Bulk SMS SaaS" />
+            <Head title="Bulk SMS" />
 
             <div className="min-h-screen bg-surface text-ink">
                 {/* Header */}
@@ -115,14 +124,13 @@ export default function Welcome({ canLogin, canRegister, packages }) {
                     }`}
                 >
                     <div className="ec-wrap flex h-[72px] items-center justify-between gap-4">
-                        <Link href="/" className="group flex items-center gap-3">
-                            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary text-white shadow-lg shadow-primary/20 transition-transform group-hover:-rotate-6">
-                                <Icon name="ChatCircleDots" size={21} />
-                            </span>
-                            <span className="leading-tight">
-                                <span className="block text-lg font-bold tracking-tight">Pingo</span>
-                                <span className="hidden text-[10px] font-semibold uppercase tracking-[0.18em] text-muted sm:block">Bulk SMS SaaS</span>
-                            </span>
+                        <Link href="/" className="group flex" aria-label="Pingo home">
+                            <BrandLogo
+                                size="md"
+                                tagline="Bulk SMS"
+                                markClassName="transition-transform group-hover:-rotate-6"
+                                taglineClassName="hidden text-muted sm:block"
+                            />
                         </Link>
 
                         <nav className="hidden items-center gap-1 rounded-full border border-border bg-card/70 p-1 text-sm font-medium lg:flex" aria-label="Sections">
@@ -203,7 +211,7 @@ export default function Welcome({ canLogin, canRegister, packages }) {
                     <div className="ec-wrap relative grid items-center gap-14 lg:grid-cols-[1.06fr_0.94fr]">
                         <div>
                             <div className="flex flex-wrap items-center gap-3">
-                                <span className="ec-kicker"><Icon name="Globe" size={14} /> Bulk SMS SaaS</span>
+                                <span className="ec-kicker"><Icon name="Globe" size={14} /> Bulk SMS</span>
                                 <span className="hidden items-center gap-1.5 text-xs font-semibold text-muted sm:flex">
                                     <span className="h-1.5 w-1.5 rounded-full bg-primary" />
                                     SMS · WhatsApp · OTP · Voice
@@ -221,7 +229,7 @@ export default function Welcome({ canLogin, canRegister, packages }) {
                             <p className="ec-lead mt-7 max-w-xl">
                                 Write one message and send bulk SMS to thousands of phones at once.
                                 Build your audience, add WhatsApp, OTP and voice, and follow every
-                                delivery — all from one workspace.
+                                delivery, all from one workspace.
                             </p>
 
                             <div className="mt-9 flex flex-wrap items-center gap-3">
@@ -246,7 +254,7 @@ export default function Welcome({ canLogin, canRegister, packages }) {
                         <div className="relative">
                             <div className="absolute -inset-4 rounded-[2.5rem] bg-primary/5 blur-2xl" aria-hidden="true" />
                             <div className="relative overflow-hidden rounded-[2rem] border border-border bg-card shadow-[0_30px_70px_-30px_rgba(32,39,52,0.35)]">
-                                <img src={photos.hero} alt="Business owner reaching customers by phone" className="h-[440px] w-full object-cover object-top sm:h-[480px]" />
+                                <img src={photos.hero} fetchPriority="high" decoding="async" alt="Business owner reaching customers by phone" className="h-[440px] w-full object-cover object-top sm:h-[480px]" />
                                 <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-navy/90 via-navy/40 to-transparent p-6 pt-20 text-white">
                                     <div className="flex items-center justify-between gap-3">
                                         <div>
@@ -278,7 +286,7 @@ export default function Welcome({ canLogin, canRegister, packages }) {
                 {/* Trust strip */}
                 <section className="border-b border-border bg-card py-8">
                     <div className="ec-wrap flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-xs font-semibold uppercase tracking-[0.18em] text-muted">
-                        <span className="flex items-center gap-2"><Icon name="ChatCircleDots" size={16} className="text-primary" /> Bulk SMS SaaS</span>
+                        <span className="flex items-center gap-2"><Icon name="ChatCircleDots" size={16} className="text-primary" /> Bulk SMS</span>
                         <span className="flex items-center gap-2"><Icon name="ChatCenteredDots" size={16} className="text-primary" /> WhatsApp</span>
                         <span className="flex items-center gap-2"><Icon name="Phone" size={16} className="text-primary" /> Voice</span>
                         <span className="flex items-center gap-2"><Icon name="Shield" size={16} className="text-primary" /> OTP</span>
@@ -290,7 +298,7 @@ export default function Welcome({ canLogin, canRegister, packages }) {
                 {/* Platform */}
                 <section id="platform" className="ec-wrap py-20 sm:py-24">
                     <div className="max-w-3xl">
-                        <span className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Bulk SMS SaaS</span>
+                        <span className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Bulk SMS</span>
                         <h2 className="ec-display mt-4 text-3xl sm:text-4xl">Everything you need to send bulk SMS.</h2>
                         <p className="ec-lead mt-4">
                             No plugin stack, no spreadsheets. Contacts, campaigns, credits and
@@ -333,7 +341,7 @@ export default function Welcome({ canLogin, canRegister, packages }) {
                                 <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">Pingo workspace</span>
                             </div>
                             <div className="overflow-hidden rounded-[1.25rem] border border-white/10 bg-surface">
-                                <img src={photos.dashboard} alt="Pingo dashboard with contacts, campaigns, credits and delivery reports" className="block h-auto w-full" />
+                                <img loading="lazy" decoding="async" src={photos.dashboard} alt="Pingo dashboard with contacts, campaigns, credits and delivery reports" className="block h-auto w-full" />
                             </div>
                             <div className="flex justify-center pt-3">
                                 <span className="h-1 w-16 rounded-full bg-white/20" aria-hidden="true" />
@@ -364,7 +372,7 @@ export default function Welcome({ canLogin, canRegister, packages }) {
 
                 {/* Made for local business */}
                 <section className="relative overflow-hidden border-y border-border bg-card py-20 sm:py-24">
-                    <img src={photos.platformBg} alt="Busy street in an African city" className="absolute inset-0 h-full w-full object-cover object-center opacity-10" />
+                    <img loading="lazy" decoding="async" src={photos.platformBg} alt="Busy street in an African city" className="absolute inset-0 h-full w-full object-cover object-center opacity-10" />
                     <div className="ec-wrap relative">
                         <div className="grid items-end gap-6 lg:grid-cols-[1.2fr_0.8fr]">
                             <div>
@@ -373,7 +381,7 @@ export default function Welcome({ canLogin, canRegister, packages }) {
                             </div>
                             <p className="ec-lead">
                                 Local-language messages, your business name on every SMS and simple
-                                credit top-ups — Pingo is designed for everyday businesses big and
+                                credit top-ups. Pingo is designed for everyday businesses big and
                                 small.
                             </p>
                         </div>
@@ -384,7 +392,7 @@ export default function Welcome({ canLogin, canRegister, packages }) {
                                     { icon: 'Wallet', title: 'Simple top-ups', desc: 'Buy credits in TZS and watch your balance grow in your wallet.' },
                                     { icon: 'Receipt', title: 'Your name as sender', desc: 'Customers see your business name instead of a number, so they know the SMS is from you.' },
                                     { icon: 'Phone', title: 'Mobile-first workflow', desc: 'Manage contacts and launch campaigns from any device.' },
-                                    { icon: 'Globe', title: 'Kiswahili ready', desc: 'Write in Kiswahili, English, Arabic or French — whatever your customers use.' },
+                                    { icon: 'Globe', title: 'Kiswahili ready', desc: 'Write in Kiswahili, English, Arabic or French, whatever your customers use.' },
                                 ].map((item) => (
                                     <article key={item.title} className="ec-tile ec-scroll-reveal">
                                         <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary-light text-primary"><Icon name={item.icon} size={22} /></span>
@@ -395,13 +403,13 @@ export default function Welcome({ canLogin, canRegister, packages }) {
                             </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <figure className="aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-                                    <img src={photos.platformCall} alt="Customers using a smartphone" className="h-full w-full object-cover object-center" />
+                                    <img loading="lazy" decoding="async" src={photos.platformCall} alt="Customers using a smartphone" className="h-full w-full object-cover object-center" />
                                 </figure>
                                 <figure className="aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-                                    <img src={photos.platformDesk} alt="Trader at a local market" className="h-full w-full object-cover object-center" />
+                                    <img loading="lazy" decoding="async" src={photos.platformDesk} alt="Trader at a local market" className="h-full w-full object-cover object-center" />
                                 </figure>
                                 <figcaption className="col-span-2 rounded-2xl bg-navy px-5 py-4 text-sm text-white/70">
-                                    <span className="font-semibold text-white">Built for mobile-first teams</span> — message, top up and track every campaign from one place.
+                                    <span className="font-semibold text-white">Built for mobile-first teams</span>: message, top up and track every campaign from one place.
                                 </figcaption>
                             </div>
                         </div>
@@ -416,7 +424,7 @@ export default function Welcome({ canLogin, canRegister, packages }) {
                             <h2 className="ec-display mt-6 text-3xl sm:text-4xl">Speak your customers' language.</h2>
                             <p className="ec-lead mt-4">
                                 Run campaigns for audiences in every region with local sender
-                                names and messages that feel personal — in the language your
+                                names and messages that feel personal, in the language your
                                 customers actually use.
                             </p>
                             <div className="mt-6 flex flex-wrap gap-2">
@@ -432,7 +440,7 @@ export default function Welcome({ canLogin, canRegister, packages }) {
                                 { src: photos.zanzibar, label: 'Zanzibar', alt: 'Market street in Stone Town, Zanzibar', position: 'object-top' },
                             ].map((place) => (
                                 <figure key={place.label} className="aspect-[3/4] overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
-                                    <img src={place.src} alt={place.alt} className={`h-full w-full object-cover ${place.position}`} />
+                                    <img loading="lazy" decoding="async" src={place.src} alt={place.alt} className={`h-full w-full object-cover ${place.position}`} />
                                     <figcaption className="px-3 py-2 text-xs font-semibold text-muted">{place.label}</figcaption>
                                 </figure>
                             ))}
@@ -633,7 +641,7 @@ export default function Welcome({ canLogin, canRegister, packages }) {
                             <div className="mt-8 rounded-2xl border border-border bg-card p-5">
                                 <Icon name="Envelope" size={22} className="text-primary" />
                                 <p className="mt-4 text-sm font-semibold">Still have a question?</p>
-                                <p className="mt-1 text-sm text-muted">Create an account and explore the platform — everything is in one place.</p>
+                                <p className="mt-1 text-sm text-muted">Create an account and explore the platform. Everything is in one place.</p>
                             </div>
                         </div>
 
@@ -659,7 +667,7 @@ export default function Welcome({ canLogin, canRegister, packages }) {
                     <div className="ec-wrap">
                         <div className="grid overflow-hidden rounded-[2rem] border border-border bg-card shadow-[0_24px_60px_-30px_rgba(32,39,52,0.3)] lg:grid-cols-2">
                             <div className="relative min-h-[280px]">
-                                <img src={photos.phone} alt="Business owner using a smartphone" className="absolute inset-0 h-full w-full object-cover object-top" />
+                                <img loading="lazy" decoding="async" src={photos.phone} alt="Business owner using a smartphone" className="absolute inset-0 h-full w-full object-cover object-top" />
                                 <div className="absolute bottom-5 left-5 rounded-xl bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
                                     <p className="flex items-center gap-2 text-xs font-bold"><span className="h-2 w-2 rounded-full bg-primary" /> Campaign live</p>
                                     <p className="mt-1 text-[11px] text-muted">Messages going out now</p>
@@ -690,15 +698,9 @@ export default function Welcome({ canLogin, canRegister, packages }) {
                     <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary/10 blur-3xl" aria-hidden="true" />
                     <div className="ec-wrap relative grid gap-10 pb-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
                         <div>
-                            <div className="flex items-center gap-2.5">
-                                <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-white"><Icon name="ChatCircleDots" size={21} /></span>
-                                <div>
-                                    <p className="text-lg font-bold leading-tight">Pingo</p>
-                                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">Bulk SMS SaaS</p>
-                                </div>
-                            </div>
+                            <BrandLogo size="md" tagline="Bulk SMS" nameClassName="text-white" taglineClassName="text-white/40" />
                             <p className="mt-5 max-w-xs text-sm leading-6 text-white/50">
-                                Bulk SMS SaaS with WhatsApp, voice and OTP — built for growing businesses everywhere.
+                                Bulk SMS with WhatsApp, voice and OTP, built for growing businesses everywhere.
                             </p>
                             <div className="mt-6 flex gap-2">
                                 {['Globe', 'Phone', 'Code'].map((icon) => (

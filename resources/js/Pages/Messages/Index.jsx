@@ -1,12 +1,14 @@
 import DataTable from '@/Components/DataTable';
+import { useConfirm } from '@/Components/ConfirmDialog';
 import Icon from '@/Components/Icon';
 import SmsStatusBadge from '@/Components/SmsStatusBadge';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
 
 export default function MessagesIndex({ messages }) {
-    const deleteMessage = (message) => {
-        if (window.confirm('Delete this campaign and its delivery records?')) {
+    const confirm = useConfirm();
+    const deleteMessage = async (message) => {
+        if (await confirm({ title: 'Delete this campaign?', message: 'The campaign and its delivery records are removed. This cannot be undone.', confirmLabel: 'Delete campaign' })) {
             router.delete(route('messages.destroy', message.id));
         }
     };
@@ -37,12 +39,18 @@ export default function MessagesIndex({ messages }) {
         },
         { label: 'Recipients', key: 'recipient_count' },
         {
-            label: 'Delivered',
+            label: 'Results',
             render: (message) => (
-                <span>
-                    <span className="font-semibold text-primary-dark">{message.sent_count}</span>
+                <span className="text-sm">
+                    <span className="font-semibold text-primary-dark">{message.sent_count.toLocaleString()} sent</span>
+                    {message.delivered_count > 0 && (
+                        <span className="text-muted">, {message.delivered_count.toLocaleString()} delivered</span>
+                    )}
+                    {message.undelivered_count > 0 && (
+                        <span className="text-muted">, {message.undelivered_count.toLocaleString()} undelivered</span>
+                    )}
                     {message.failed_count > 0 && (
-                        <span className="font-semibold text-danger"> / {message.failed_count} failed</span>
+                        <span className="font-semibold text-danger">, {message.failed_count.toLocaleString()} failed</span>
                     )}
                 </span>
             ),

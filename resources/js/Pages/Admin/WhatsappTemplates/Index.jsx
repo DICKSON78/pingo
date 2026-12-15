@@ -1,4 +1,5 @@
 import TableToolbar from '@/Components/TableToolbar';
+import { useConfirm } from '@/Components/ConfirmDialog';
 import TableIcon from '@/Components/TableIcon';
 import Icon from '@/Components/Icon';
 import InputError from '@/Components/InputError';
@@ -82,9 +83,10 @@ export default function AdminWhatsappTemplatesIndex({ templates }) {
     const [showForm, setShowForm] = useState(false);
     const [editingItem, setEditingItem] = useState(null);
     const closeForm = () => { setShowForm(false); setEditingItem(null); };
+    const confirm = useConfirm();
 
-    const remove = (item) => {
-        if (window.confirm(`Remove template "${item.name}"?`)) {
+    const remove = async (item) => {
+        if (await confirm({ title: `Remove template "${item.name}"?`, message: 'It can no longer be used for WhatsApp messages.', confirmLabel: 'Remove template' })) {
             router.delete(route('admin.whatsapp-templates.destroy', item.id), { preserveScroll: true });
         }
     };

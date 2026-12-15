@@ -1,5 +1,6 @@
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
+import PasswordInput from '@/Components/PasswordInput';
 import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { Head, useForm } from '@inertiajs/react';
@@ -47,9 +48,8 @@ export default function ResetPassword({ token, email }) {
 
                 <div>
                     <InputLabel htmlFor="password" value="New password" />
-                    <TextInput
+                    <PasswordInput
                         id="password"
-                        type="password"
                         name="password"
                         value={data.password}
                         className="login-input block w-full"
@@ -62,8 +62,7 @@ export default function ResetPassword({ token, email }) {
 
                 <div>
                     <InputLabel htmlFor="password_confirmation" value="Confirm new password" />
-                    <TextInput
-                        type="password"
+                    <PasswordInput
                         id="password_confirmation"
                         name="password_confirmation"
                         value={data.password_confirmation}

@@ -14,6 +14,7 @@ export default function Pagination({ links }) {
                         href={link.url}
                         preserveScroll
                         className={`page-btn ${link.active ? 'active' : ''}`}
+                        aria-current={link.active ? 'page' : undefined}
                         dangerouslySetInnerHTML={{ __html: link.label }}
                     />
                 ) : (

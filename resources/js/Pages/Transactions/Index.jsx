@@ -1,5 +1,6 @@
 import TableIcon from '@/Components/TableIcon';
-import ApplicationLogo from '@/Components/ApplicationLogo';
+import { useConfirm } from '@/Components/ConfirmDialog';
+import { BrandMark } from '@/Components/BrandLogo';
 import Icon from '@/Components/Icon';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
@@ -54,7 +55,7 @@ function PurchaseForm({ item, gatewayConfigured, onClose }) {
 
             <div className="space-y-4">
                 <div className="form-field">
-                    <InputLabel htmlFor="customer_phone_number" value="M-Pesa phone number" />
+                    <InputLabel htmlFor="customer_phone_number" value="Mobile money number" />
                     <TextInput
                         id="customer_phone_number"
                         className="block w-full"
@@ -62,7 +63,7 @@ function PurchaseForm({ item, gatewayConfigured, onClose }) {
                         value={form.data.customer_phone_number}
                         onChange={(event) => form.setData('customer_phone_number', event.target.value)}
                     />
-                    <p className="form-hint">A payment prompt is sent to this number. Required unless your account is already linked to the provider.</p>
+                    <p className="form-hint">M-Pesa, Mixx by Yas, Airtel Money, HaloPesa or any other Tanzanian mobile money wallet. The payment prompt is sent to this number.</p>
                     <InputError message={form.errors.customer_phone_number} />
                 </div>
                 <InputError message={form.errors.package_id} />
@@ -76,6 +77,10 @@ function PurchaseForm({ item, gatewayConfigured, onClose }) {
     );
 }
 
+/**
+ * Mirrors App\Services\Sms\SmsPricing: whole SMS, rounded down, at the tier's price,
+ * so the phone prompt is exactly quantity x price and never more than was typed.
+ */
 function resolveAmount(amount, tiers, minAmount) {
     const budget = Number(amount);
 
@@ -92,9 +97,10 @@ function resolveAmount(amount, tiers, minAmount) {
             continue;
         }
 
-        const quantity = Math.ceil(budget / rate);
+        // The tiny epsilon keeps 2500 / 25 at 100, not 99.999...
+        const quantity = Math.floor(budget / rate + 1e-9);
 
-        if (quantity >= tier.min_quantity && (!tier.max_quantity || quantity <= tier.max_quantity)) {
+        if (quantity >= 1 && quantity >= tier.min_quantity && (!tier.max_quantity || quantity <= tier.max_quantity)) {
             return { quantity, rate, total: Math.round(quantity * rate * 100) / 100 };
         }
     }
@@ -103,6 +109,7 @@ function resolveAmount(amount, tiers, minAmount) {
 }
 
 export default function TransactionsIndex({ transactions, credits, packages, purchases, tiers, minAmount, gatewayConfigured }) {
+    const confirm = useConfirm();
     const [selectedPackage, setSelectedPackage] = useState(null);
     const customForm = useForm({ amount: minAmount, customer_phone_number: '' });
     const customPreview = resolveAmount(customForm.data.amount, tiers ?? [], minAmount);
@@ -167,7 +174,7 @@ export default function TransactionsIndex({ transactions, credits, packages, pur
                     <div className="sk3">
                         <div className="sk3-row">
                             <span className="sk3-brand">
-                                <ApplicationLogo className="h-5 w-5 fill-current text-white" />
+                                <BrandMark size="sm" className="ring-2 ring-white/40" />
                                 Pingo
                             </span>
                             <span className="sk3-type">SMS Wallet<span>Prepaid</span></span>
@@ -231,14 +238,14 @@ export default function TransactionsIndex({ transactions, credits, packages, pur
                     </div>
                     <p className="pocket-copy mb-4">
                         Enter the amount you want to spend. The more you buy, the cheaper each SMS
-                        becomes — volume pricing applies automatically.
+                        becomes. Volume pricing applies automatically.
                     </p>
 
                     <div className="pocket-chip-row">
                         {(tiers ?? []).map((tier) => (
                             <span key={tier.id} className="pocket-chip">
                                 {Number(tier.min_quantity).toLocaleString()}
-                                {tier.max_quantity ? `–${Number(tier.max_quantity).toLocaleString()}` : '+'} SMS ·{' '}
+                                {tier.max_quantity ? ` to ${Number(tier.max_quantity).toLocaleString()}` : '+'} SMS ·{' '}
                                 <strong>{Number(tier.price_per_sms)} TZS/SMS</strong>
                             </span>
                         ))}
@@ -259,7 +266,7 @@ export default function TransactionsIndex({ transactions, credits, packages, pur
                             <InputError message={customForm.errors.amount} />
                         </div>
                         <div className="form-field">
-                            <InputLabel htmlFor="custom_phone" value="M-Pesa phone number" />
+                            <InputLabel htmlFor="custom_phone" value="Mobile money number" />
                             <TextInput
                                 id="custom_phone"
                                 className="block w-full"
@@ -267,11 +274,12 @@ export default function TransactionsIndex({ transactions, credits, packages, pur
                                 value={customForm.data.customer_phone_number}
                                 onChange={(event) => customForm.setData('customer_phone_number', event.target.value)}
                             />
+                            <p className="form-hint">M-Pesa, Mixx by Yas, Airtel Money, HaloPesa or any other Tanzanian wallet.</p>
                             <InputError message={customForm.errors.customer_phone_number} />
                         </div>
                         <div className="flex items-end">
                             <PrimaryButton type="submit" className="w-full" disabled={customForm.processing || !customPreview || !gatewayConfigured}>
-                                Buy SMS
+                                {customPreview ? `Pay TSh ${customPreview.total.toLocaleString()}` : 'Buy SMS'}
                             </PrimaryButton>
                         </div>
                     </form>
@@ -280,9 +288,12 @@ export default function TransactionsIndex({ transactions, credits, packages, pur
                         <Icon name="Info" size={16} />
                         {customPreview ? (
                             <span>
-                                You get <strong>{customPreview.quantity.toLocaleString()} SMS credits</strong> at{' '}
-                                <strong>{customPreview.rate} TZS/SMS</strong> — total{' '}
-                                <strong>{customPreview.total.toLocaleString()} TZS</strong>
+                                You will get <strong>{customPreview.quantity.toLocaleString()} SMS</strong> at{' '}
+                                <strong>TSh {customPreview.rate.toLocaleString()}</strong> each. The payment prompt will ask for exactly{' '}
+                                <strong>TSh {customPreview.total.toLocaleString()}</strong>
+                                {customPreview.total < Number(customForm.data.amount) &&
+                                    ` (TSh ${(Number(customForm.data.amount) - customPreview.total).toLocaleString()} less than you typed, because only whole SMS can be bought)`}
+                                .
                             </span>
                         ) : (
                             <span>Enter at least {Number(minAmount).toLocaleString()} TZS to see your SMS quantity.</span>
@@ -383,8 +394,8 @@ export default function TransactionsIndex({ transactions, credits, packages, pur
                                                 <button
                                                     type="button"
                                                     className="btn-outline btn-xs"
-                                                    onClick={() => {
-                                                        if (window.confirm('Cancel this order? No payment will be taken.')) {
+                                                    onClick={async () => {
+                                                        if (await confirm({ title: 'Cancel this order?', message: 'No payment will be taken. If the prompt is still on your phone, just ignore it.', confirmLabel: 'Cancel order', cancelLabel: 'Keep order' })) {
                                                             router.post(route('credits.purchases.cancel', purchase.id), {}, { preserveScroll: true });
                                                         }
                                                     }}

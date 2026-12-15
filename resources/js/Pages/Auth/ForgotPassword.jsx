@@ -49,7 +49,7 @@ export default function ForgotPassword({ status }) {
             </form>
 
             <p className="mt-4 text-center text-xs text-muted">
-                <Link href={route('login')} className="font-semibold text-primary hover:underline">
+                <Link href={route('login')} className="text-link">
                     Back to sign in
                 </Link>
             </p>

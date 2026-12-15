@@ -4,6 +4,7 @@ import {
     Transition,
     TransitionChild,
 } from '@headlessui/react';
+import { ConfirmProvider } from '@/Components/ConfirmDialog';
 
 export default function Modal({
     children,
@@ -28,7 +29,7 @@ export default function Modal({
 
     return (
         <Transition show={show} leave="duration-200">
-            <Dialog as="div" id="modal" className="modal-backdrop" onClose={close}>
+            <Dialog as="div" className="modal-backdrop" onClose={close}>
                 <TransitionChild
                     enter="ease-out duration-300"
                     enterFrom="opacity-0"
@@ -49,7 +50,8 @@ export default function Modal({
                     leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
                 >
                     <DialogPanel className="modal-card" style={{ maxWidth: widths[maxWidth], padding: 0 }}>
-                        {children}
+                        {/* Confirmations raised inside a modal must nest within it, so an outside click closes only the confirmation. */}
+                        <ConfirmProvider>{children}</ConfirmProvider>
                     </DialogPanel>
                 </TransitionChild>
             </Dialog>

@@ -1,4 +1,5 @@
 import TableToolbar from '@/Components/TableToolbar';
+import { useConfirm } from '@/Components/ConfirmDialog';
 import TableIcon from '@/Components/TableIcon';
 import Icon from '@/Components/Icon';
 import InputError from '@/Components/InputError';
@@ -120,9 +121,10 @@ export default function AdminPackagesIndex({ packages, tiers }) {
     const [showForm, setShowForm] = useState(false);
     const [editingItem, setEditingItem] = useState(null);
     const closeForm = () => { setShowForm(false); setEditingItem(null); };
+    const confirm = useConfirm();
 
-    const remove = (item) => {
-        if (window.confirm(`Delete the package "${item.name}"?`)) {
+    const remove = async (item) => {
+        if (await confirm({ title: `Delete the package "${item.name}"?`, message: 'Customers will no longer see it on the Buy Credits page. Past purchases are kept.', confirmLabel: 'Delete package' })) {
             router.delete(route('admin.packages.destroy', item.id), { preserveScroll: true });
         }
     };

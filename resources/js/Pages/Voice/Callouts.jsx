@@ -6,19 +6,82 @@ import InputLabel from '@/Components/InputLabel';
 import Pagination from '@/Components/Pagination';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
+import ContactPicker, { emptySelection } from '@/Components/ContactPicker';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import Modal from '@/Components/Modal';
+import SecondaryButton from '@/Components/SecondaryButton';
 import { Head, router, useForm } from '@inertiajs/react';
 import axios from 'axios';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-export default function VoiceCallouts({ callouts, contacts }) {
+const formatCell = (value) => {
+    if (value === null || value === undefined || value === '') {
+        return '-';
+    }
+
+    return typeof value === 'object' ? JSON.stringify(value) : String(value);
+};
+
+function CalloutResults({ callout, onClose }) {
+    const [state, setState] = useState({ loading: true, rows: [], error: '' });
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        axios.get(route('voice.callouts.results', callout.id), { signal: controller.signal })
+            .then((response) => setState({ loading: false, rows: Array.isArray(response.data) ? response.data : [], error: '' }))
+            .catch((error) => {
+                if (!axios.isCancel(error)) {
+                    setState({ loading: false, rows: [], error: error.response?.data?.message ?? 'Unable to load results.' });
+                }
+            });
+
+        return () => controller.abort();
+    }, [callout.id]);
+
+    const columns = state.rows.length > 0 ? Object.keys(state.rows[0]).slice(0, 6) : [];
+
+    return (
+        <div className="p-6">
+            <div className="card-header">
+                <h3 className="card-title"><span className="icon-tile"><Icon name="Phone" size={18} /></span> Results: {callout.name}</h3>
+            </div>
+
+            {state.loading && <p className="flex items-center gap-2 text-sm text-muted"><Icon name="CircleNotch" size={16} className="animate-spin" /> Loading results…</p>}
+            {state.error && <div className="notice error"><Icon name="WarningCircle" size={16} /><span>{state.error}</span></div>}
+            {!state.loading && !state.error && state.rows.length === 0 && <p className="text-sm text-muted">No call results yet. Try again once the calls have been made.</p>}
+
+            {state.rows.length > 0 && (
+                <div className="re-table-wrap max-h-[60vh] overflow-auto">
+                    <table className="re-table">
+                        <thead>
+                            <tr>{columns.map((column) => <th key={column} className="capitalize">{column.replaceAll('_', ' ')}</th>)}</tr>
+                        </thead>
+                        <tbody>
+                            {state.rows.map((row, index) => (
+                                <tr key={row.id ?? index}>{columns.map((column) => <td key={column}>{formatCell(row[column])}</td>)}</tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+
+            <div className="form-actions -mx-6 -mb-6 mt-6">
+                <SecondaryButton onClick={onClose}>Close</SecondaryButton>
+            </div>
+        </div>
+    );
+}
+
+export default function VoiceCallouts({ callouts, contactsTotal, pricing }) {
+    const [resultsFor, setResultsFor] = useState(null);
     const form = useForm({
         name: '',
         language: 'sw',
         message: '',
-        contacts: [],
         phone_numbers: '',
     });
+    const [selection, setSelection] = useState(emptySelection);
     const [estimate, setEstimate] = useState(null);
     const [quoteError, setQuoteError] = useState('');
 
@@ -27,22 +90,16 @@ export default function VoiceCallouts({ callouts, contacts }) {
         .map((value) => value.trim())
         .filter(Boolean);
 
-    const people = form.data.contacts.length + manualNumbers.length;
+    const people = selection.selected.length + manualNumbers.length;
+    const payload = (data) => ({ ...data, contacts: selection.selected, phone_numbers: manualNumbers });
 
-    const toggleContact = (id) => {
-        const selected = form.data.contacts.includes(id)
-            ? form.data.contacts.filter((item) => item !== id)
-            : [...form.data.contacts, id];
-        form.setData('contacts', selected);
-    };
+    // A credit check is only valid for the audience and message it was made for.
+    useEffect(() => setEstimate(null), [selection, form.data.phone_numbers, form.data.message]);
 
     const getQuote = async () => {
         setQuoteError('');
         try {
-            const response = await axios.post(route('voice.callouts.quote'), {
-                ...form.data,
-                phone_numbers: manualNumbers,
-            });
+            const response = await axios.post(route('voice.callouts.quote'), payload(form.data));
             setEstimate(response.data);
         } catch (error) {
             setEstimate(null);
@@ -52,11 +109,12 @@ export default function VoiceCallouts({ callouts, contacts }) {
 
     const submit = (event) => {
         event.preventDefault();
-        form.transform((data) => ({ ...data, phone_numbers: manualNumbers }))
-            .post(route('voice.callouts.store'), {
+        form.transform(payload);
+        form.post(route('voice.callouts.store'), {
             preserveScroll: true,
             onSuccess: () => {
                 form.reset();
+                setSelection(emptySelection);
                 setEstimate(null);
             },
         });
@@ -71,7 +129,7 @@ export default function VoiceCallouts({ callouts, contacts }) {
                     <span className="icon-tile"><Icon name="Phone" size={20} /></span>
                     <div className="min-w-0">
                         <h1 className="page-title">Voice Call-outs</h1>
-                        <p className="page-subtitle">Record a voice broadcast and price it before you send.</p>
+                        <p className="page-subtitle">Send a spoken message to many people and see the credits it needs first.</p>
                     </div>
                 </div>
 
@@ -104,17 +162,13 @@ export default function VoiceCallouts({ callouts, contacts }) {
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div className="form-field">
                                 <InputLabel value="Contacts" />
-                                <div className="max-h-44 space-y-1 overflow-y-auto rounded-inner border border-border p-2">
-                                    {contacts.map((contact) => (
-                                        <label key={contact.id} className="form-check">
-                                            <input type="checkbox" className="form-check-input" checked={form.data.contacts.includes(contact.id)} onChange={() => toggleContact(contact.id)} />
-                                            <span className="flex-1">{contact.name}</span>
-                                            <span className="text-xs text-muted">{contact.phone_number}</span>
-                                        </label>
-                                    ))}
-                                    {contacts.length === 0 && <p className="text-sm text-muted">No contacts yet.</p>}
-                                </div>
-                                <InputError message={form.errors.contacts} />
+                                <ContactPicker
+                                    value={selection}
+                                    onChange={setSelection}
+                                    contactsTotal={contactsTotal}
+                                    allowSelectAll={false}
+                                    error={form.errors.contacts || form.errors['contacts.*']}
+                                />
                             </div>
                             <div className="form-field">
                                 <InputLabel htmlFor="callout_numbers" value="Additional numbers" />
@@ -125,24 +179,27 @@ export default function VoiceCallouts({ callouts, contacts }) {
 
                         <div className="pocket-receipt">
                             <Icon name="Info" size={16} />
-                            <span>Recipients: <strong>{people}</strong>. Calls are placed to Tanzanian numbers only.</span>
+                            <span>
+                                Recipients: <strong>{people.toLocaleString()}</strong>. Calls go to Tanzanian (+255) numbers only.
+                                {pricing.metered && ` Each answered call costs ${pricing.creditsPerBlock} credits per ${pricing.blockSeconds} seconds. Credits for a full minute per person are held when the call-out starts, and unused credits come back when it ends.`}
+                            </span>
                         </div>
 
                         {quoteError && <div className="notice error"><Icon name="WarningCircle" size={16} /><span>{quoteError}</span></div>}
                         {estimate && (
-                            <div className="notice success">
-                                <Icon name="Check" size={16} />
+                            <div className={`notice ${estimate.can_afford ? 'success' : 'error'}`}>
+                                <Icon name={estimate.can_afford ? 'Check' : 'WarningCircle'} size={16} />
                                 <span>
-                                    Estimate: <strong>{estimate.people} people</strong> ·{' '}
-                                    <strong>{Number(estimate.estimated_cost).toLocaleString()} TZS</strong> ·
-                                    available {Number(estimate.available).toLocaleString()} TZS
+                                    {estimate.people.toLocaleString()} {estimate.people === 1 ? 'person' : 'people'}, <strong>{estimate.credits_held.toLocaleString()} credits</strong> held.
+                                    You have {estimate.credits_available.toLocaleString()} credits.
+                                    {!estimate.can_afford && ' Buy more credits to start this call-out.'}
                                 </span>
                             </div>
                         )}
 
                         <div className="flex gap-2">
-                            <PrimaryButton type="button" onClick={getQuote} disabled={people === 0}>Get quote</PrimaryButton>
-                            <PrimaryButton type="submit" disabled={form.processing || people === 0}>Start call-out</PrimaryButton>
+                            <PrimaryButton type="button" onClick={getQuote} disabled={people === 0}>Check credits</PrimaryButton>
+                            <PrimaryButton type="submit" disabled={form.processing || people === 0 || estimate?.can_afford === false}>Start call-out</PrimaryButton>
                         </div>
                     </form>
                 </section>
@@ -152,7 +209,7 @@ export default function VoiceCallouts({ callouts, contacts }) {
                     <div className="overflow-x-auto">
                         <table className="re-table">
                             <thead>
-                                <tr><th><span className="table-col"><TableIcon label="Name" /><span>Name</span></span></th><th><span className="table-col"><TableIcon label="Status" /><span>Status</span></span></th><th><span className="table-col"><TableIcon label="Recipients" /><span>Recipients</span></span></th><th><span className="table-col"><TableIcon label="Reserved" /><span>Reserved</span></span></th><th className="text-right"><span className="table-col"><TableIcon label="Actions" /><span>Actions</span></span></th></tr>
+                                <tr><th><span className="table-col"><TableIcon label="Name" /><span>Name</span></span></th><th><span className="table-col"><TableIcon label="Status" /><span>Status</span></span></th><th><span className="table-col"><TableIcon label="Recipients" /><span>Recipients</span></span></th><th><span className="table-col"><TableIcon label="Credits" /><span>Credits</span></span></th><th className="text-right"><span className="table-col"><TableIcon label="Actions" /><span>Actions</span></span></th></tr>
                             </thead>
                             <tbody>
                                 {callouts.data.map((item) => (
@@ -160,18 +217,15 @@ export default function VoiceCallouts({ callouts, contacts }) {
                                         <td className="font-medium">{item.name}</td>
                                         <td><span className="badge badge-primary">{item.status}</span></td>
                                         <td>{item.total}</td>
-                                        <td>{Number(item.reserved).toLocaleString()} TZS</td>
+                                        <td>
+                                            {item.settled_at
+                                                ? `${Number(item.credits_charged ?? 0).toLocaleString()} used`
+                                                : `${Number(item.credits_reserved ?? 0).toLocaleString()} held`}
+                                        </td>
                                         <td className="text-right">
                                             <div className="flex flex-wrap justify-end gap-1">
                                                 <button type="button" className="btn-outline btn-xs" onClick={() => router.post(route('voice.callouts.refresh', item.id), {}, { preserveScroll: true })}>Refresh</button>
-                                                <button type="button" className="btn-outline btn-xs" onClick={async () => {
-                                                    try {
-                                                        const response = await axios.get(route('voice.callouts.results', item.id));
-                                                        window.alert(JSON.stringify(response.data, null, 2).slice(0, 2000));
-                                                    } catch (error) {
-                                                        window.alert(error.response?.data?.message ?? 'Unable to load results.');
-                                                    }
-                                                }}>Results</button>
+                                                <button type="button" className="btn-outline btn-xs" onClick={() => setResultsFor(item)}>Results</button>
                                                 {['pause', 'resume', 'stop'].map((action) => (
                                                     <button key={action} type="button" className="btn-outline btn-xs" onClick={() => router.post(route('voice.callouts.control', item.id), { action }, { preserveScroll: true })}>
                                                         {action}
@@ -189,6 +243,10 @@ export default function VoiceCallouts({ callouts, contacts }) {
                     </div>
                     <Pagination links={callouts.links} />
                 </div>
+
+                <Modal show={Boolean(resultsFor)} onClose={() => setResultsFor(null)} maxWidth="2xl">
+                    {resultsFor && <CalloutResults callout={resultsFor} onClose={() => setResultsFor(null)} />}
+                </Modal>
 
                 <p className="text-center text-xs text-muted">Powered by Pingo</p>
             </div>

@@ -1,4 +1,5 @@
 import TableToolbar from '@/Components/TableToolbar';
+import { useConfirm } from '@/Components/ConfirmDialog';
 import TableIcon from '@/Components/TableIcon';
 import Icon from '@/Components/Icon';
 import InputError from '@/Components/InputError';
@@ -124,9 +125,10 @@ function AssignForm({ item, customers, onClose }) {
 export default function AdminSenderNamesIndex({ senderNames, customers }) {
     const [modal, setModal] = useState(null);
     const close = () => setModal(null);
+    const confirm = useConfirm();
 
-    const remove = (item) => {
-        if (window.confirm(`Delete sender name "${item.name}"?`)) {
+    const remove = async (item) => {
+        if (await confirm({ title: `Delete sender name "${item.name}"?`, message: 'Customers can no longer send messages under this name.', confirmLabel: 'Delete sender name' })) {
             router.delete(route('admin.sender-names.destroy', item.id), { preserveScroll: true });
         }
     };
@@ -161,8 +163,8 @@ export default function AdminSenderNamesIndex({ senderNames, customers }) {
                                     <tr key={item.id}>
                                         <td className="font-medium">{item.name}</td>
                                         <td><span className={`badge ${item.status === 'approved' ? 'badge-success' : 'badge-warning'}`}>{item.status}</span></td>
-                                        <td>{item.is_default ? 'Yes' : '—'}</td>
-                                        <td>{item.is_disabled ? 'Yes' : '—'}</td>
+                                        <td>{item.is_default ? 'Yes' : 'No'}</td>
+                                        <td>{item.is_disabled ? 'Yes' : 'No'}</td>
                                         <td>{(item.users ?? []).length}</td>
                                         <td className="text-right">
                                             <div className="flex justify-end gap-2">

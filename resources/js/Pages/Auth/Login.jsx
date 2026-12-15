@@ -1,20 +1,17 @@
-import Checkbox from '@/Components/Checkbox';
 import GoogleButton from '@/Components/GoogleButton';
 import Icon from '@/Components/Icon';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
+import PasswordInput from '@/Components/PasswordInput';
 import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { useState } from 'react';
 
 export default function Login({ status, canResetPassword }) {
-    const [showPassword, setShowPassword] = useState(false);
 
     const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
         password: '',
-        remember: false,
     });
 
     const submit = (e) => {
@@ -32,7 +29,7 @@ export default function Login({ status, canResetPassword }) {
             footer={
                 <>
                     New to Pingo?{' '}
-                    <Link href={route('register')} className="font-semibold text-primary hover:underline">
+                    <Link href={route('register')} className="text-link">
                         Create an account
                     </Link>
                 </>
@@ -77,43 +74,23 @@ export default function Login({ status, canResetPassword }) {
                     <div className="mb-1.5 flex items-baseline justify-between gap-3">
                         <InputLabel htmlFor="password" value="Password" className="!mb-0" />
                         {canResetPassword && (
-                            <Link href={route('password.request')} className="text-xs font-semibold text-primary hover:underline">
+                            <Link href={route('password.request')} className="text-xs text-link">
                                 Forgot password?
                             </Link>
                         )}
                     </div>
-                    <div className="relative">
-                        <Icon name="Shield" size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted/60" />
-                        <TextInput
-                            id="password"
-                            type={showPassword ? 'text' : 'password'}
-                            name="password"
-                            value={data.password}
-                            className="login-input block w-full !pl-11 !pr-11"
-                            placeholder="••••••••"
-                            autoComplete="current-password"
-                            onChange={(e) => setData('password', e.target.value)}
-                        />
-                        <button
-                            type="button"
-                            onClick={() => setShowPassword((visible) => !visible)}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-muted/60 transition hover:text-primary"
-                            aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        >
-                            <Icon name={showPassword ? 'EyeSlash' : 'Eye'} size={17} />
-                        </button>
-                    </div>
+                    <PasswordInput
+                        leadingIcon
+                        id="password"
+                        name="password"
+                        value={data.password}
+                        className="login-input block w-full"
+                        placeholder="••••••••"
+                        autoComplete="current-password"
+                        onChange={(e) => setData('password', e.target.value)}
+                    />
                     <InputError message={errors.password} className="mt-2" />
                 </div>
-
-                <label className="flex cursor-pointer items-center gap-2 pt-1">
-                    <Checkbox
-                        name="remember"
-                        checked={data.remember}
-                        onChange={(e) => setData('remember', e.target.checked)}
-                    />
-                    <span className="text-sm text-muted">Remember me</span>
-                </label>
 
                 <button type="submit" className="btn-primary w-full !rounded-xl !py-2.5 text-sm font-bold uppercase tracking-wide" disabled={processing}>
                     Log in

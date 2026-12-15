@@ -11,9 +11,9 @@ export default function TableToolbar({ title, count, search, onSearch, placehold
             </div>
             {onSearch && (
                 <div className="relative w-full sm:w-72">
-                    <Icon name="MagnifyingGlass" size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+                    <Icon name="MagnifyingGlass" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
                     <input
-                        className="form-input py-2 pl-9"
+                        className="form-input with-icon"
                         placeholder={placeholder ?? `Search ${String(title).toLowerCase()}...`}
                         value={search ?? ''}
                         onChange={(event) => onSearch(event.target.value)}

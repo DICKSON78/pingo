@@ -1,4 +1,4 @@
-import ApplicationLogo from '@/Components/ApplicationLogo';
+import BrandLogo from '@/Components/BrandLogo';
 import Icon from '@/Components/Icon';
 import { Head, Link } from '@inertiajs/react';
 
@@ -21,11 +21,8 @@ export default function GuestLayout({ title, footer, children }) {
                     <div className="pointer-events-none absolute -right-48 top-1/4 h-[38rem] w-[38rem] rounded-full border border-primary/10" aria-hidden="true" />
 
                     <div className="relative mx-auto w-full max-w-xl">
-                        <Link href="/" className="inline-flex items-center gap-3 text-white">
-                            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary text-white shadow-lg shadow-primary/30">
-                                <ApplicationLogo className="h-6 w-6 fill-current" />
-                            </span>
-                            <span className="text-lg font-bold tracking-tight">Pingo</span>
+                        <Link href="/" className="inline-flex" aria-label="Pingo home">
+                            <BrandLogo nameClassName="text-white" />
                         </Link>
 
                         <p className="mt-10 text-[11px] font-bold uppercase tracking-[0.22em] text-accent">Ready when you are</p>
@@ -34,7 +31,7 @@ export default function GuestLayout({ title, footer, children }) {
                             <span className="text-accent">right on time.</span>
                         </h2>
                         <p className="mt-5 max-w-lg text-sm leading-7 text-white/60 sm:text-base">
-                            Bulk SMS SaaS for teams that need to reach customers fast. Import contacts,
+                            Bulk SMS for teams that need to reach customers fast. Import contacts,
                             send campaigns and follow delivery from one focused workspace.
                         </p>
 
@@ -63,16 +60,15 @@ export default function GuestLayout({ title, footer, children }) {
                     <div className="w-full max-w-md">
                         <div className="rounded-3xl border border-border bg-card p-7 shadow-[0_24px_80px_-32px_rgba(32,39,52,0.28)] sm:p-9">
                             <div className="mb-7 flex items-center justify-between">
-                                <Link href="/" className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-white lg:hidden" aria-label="Pingo home">
-                                    <ApplicationLogo className="h-6 w-6 fill-current" />
+                                <Link href="/" className="inline-flex" aria-label="Pingo home">
+                                    <BrandLogo size="sm" />
                                 </Link>
-                                <span className="hidden text-sm font-bold tracking-tight text-ink lg:block">Pingo</span>
-                                <Link href="/" className="text-xs font-semibold text-primary hover:underline">Back to site</Link>
+                                <Link href="/" className="text-xs text-link">Back to site</Link>
                             </div>
                             {children}
                         </div>
                         <p className="mt-6 border-t border-border pt-5 text-center text-sm text-muted">
-                            {footer ?? 'Pingo · Bulk SMS SaaS'}
+                            {footer ?? 'Pingo · Bulk SMS'}
                         </p>
                     </div>
                 </main>

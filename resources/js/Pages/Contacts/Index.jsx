@@ -1,3 +1,5 @@
+import GoogleIcon from '@/Components/GoogleIcon';
+import { useConfirm } from '@/Components/ConfirmDialog';
 import Icon from '@/Components/Icon';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
@@ -59,14 +61,15 @@ function ContactForm({ contact, onClose }) {
                     <InputError message={form.errors.name} />
                 </div>
                 <div className="form-field">
-                    <InputLabel htmlFor="phone_number" value="Phone number (E.164)" />
+                    <InputLabel htmlFor="phone_number" value="Phone number" />
                     <TextInput
                         id="phone_number"
                         className="block w-full"
-                        placeholder="+255712345678"
+                        placeholder="0712345678 or +255712345678"
                         value={form.data.phone_number}
                         onChange={(event) => form.setData('phone_number', event.target.value)}
                     />
+                    <p className="form-hint">Local numbers starting with 07 or 06 are saved as +255.</p>
                     <InputError message={form.errors.phone_number} />
                 </div>
             </div>
@@ -106,7 +109,7 @@ function ImportForm({ onClose }) {
             </div>
             <div className="notice mb-5">
                 <Icon name="Info" size={18} />
-                <span>Upload a CSV with <strong>name</strong> in column one and <strong>phone_number</strong> in column two.</span>
+                <span>Upload a CSV with <strong>name</strong> in column one and <strong>phone_number</strong> in column two. Numbers like 0712345678 are saved as +255712345678.</span>
             </div>
             <div className="form-field">
                 <InputLabel htmlFor="import-file" value="CSV file" />
@@ -127,7 +130,8 @@ function ImportForm({ onClose }) {
     );
 }
 
-export default function ContactsIndex({ contacts, filters }) {
+export default function ContactsIndex({ contacts, filters, googleConfigured = false, googleContactsPrompt = false }) {
+    const confirm = useConfirm();
     const currentUserId = usePage().props.auth.user.id;
     const [formContact, setFormContact] = useState(null);
     const [showAdd, setShowAdd] = useState(false);
@@ -149,8 +153,8 @@ export default function ContactsIndex({ contacts, filters }) {
         router.get(route('contacts.index'), { search }, { preserveState: true, replace: true });
     };
 
-    const deleteContact = (contact) => {
-        if (window.confirm(`Delete ${contact.name}?`)) {
+    const deleteContact = async (contact) => {
+        if (await confirm({ title: `Delete ${contact.name}?`, message: 'The contact is removed from Pingo and from all of your groups.', confirmLabel: 'Delete contact' })) {
             router.delete(route('contacts.destroy', contact.id), { preserveScroll: true });
         }
     };
@@ -172,9 +176,16 @@ export default function ContactsIndex({ contacts, filters }) {
                         <p className="page-subtitle">Manage the recipients for your SMS campaigns.</p>
                     </div>
                     <div className="page-header-actions">
+                        {googleConfigured && (
+                            // A full page visit: Google's permission screen cannot open inside an Inertia request.
+                            <a href={route('auth.google.contacts')} className="btn-outline">
+                                <GoogleIcon size={16} />
+                                Import from Google
+                            </a>
+                        )}
                         <SecondaryButton onClick={() => router.post(route('contacts.sync'), {}, { preserveScroll: true })}>
                             <Icon name="Phone" size={16} />
-                            Sync contacts
+                            Sync from Pingo
                         </SecondaryButton>
                         <SecondaryButton onClick={() => setShowImport(true)}>
                             <Icon name="Tray" size={16} />
@@ -186,6 +197,23 @@ export default function ContactsIndex({ contacts, filters }) {
                         </PrimaryButton>
                     </div>
                 </div>
+
+                {googleConfigured && googleContactsPrompt && (
+                    <section className="card flex flex-wrap items-center gap-4">
+                        <span className="icon-tile"><GoogleIcon size={20} /></span>
+                        <div className="min-w-0 flex-1">
+                            <h2 className="font-semibold text-ink">Bring in your Google Contacts</h2>
+                            <p className="text-sm text-muted">
+                                Import the phone numbers saved in your Google account instead of typing them. They go into a
+                                "Google Contacts" group you can message in one go. Pingo only reads names and numbers, once.
+                            </p>
+                        </div>
+                        <a href={route('auth.google.contacts')} className="btn-primary">
+                            <GoogleIcon size={16} />
+                            Import from Google
+                        </a>
+                    </section>
+                )}
 
                 <div className="re-table-wrap">
                     <TableToolbar

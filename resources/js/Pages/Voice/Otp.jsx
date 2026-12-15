@@ -9,7 +9,7 @@ import TextInput from '@/Components/TextInput';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router, useForm } from '@inertiajs/react';
 
-export default function VoiceOtpIndex({ otps }) {
+export default function VoiceOtpIndex({ otps, creditsPerCall = 0 }) {
     const form = useForm({ to: '', code: '', lang: 'sw' });
 
     const submit = (event) => {
@@ -44,7 +44,7 @@ export default function VoiceOtpIndex({ otps }) {
                             <InputError message={form.errors.to} />
                         </div>
                         <div className="form-field">
-                            <InputLabel htmlFor="voice_code" value="Code to speak (4–10 digits)" />
+                            <InputLabel htmlFor="voice_code" value="Code to speak (4 to 10 digits)" />
                             <TextInput id="voice_code" inputMode="numeric" className="block w-full tracking-[4px]" placeholder="482913" value={form.data.code} onChange={(e) => form.setData('code', e.target.value)} />
                             <InputError message={form.errors.code} />
                         </div>
@@ -60,7 +60,10 @@ export default function VoiceOtpIndex({ otps }) {
                             <PrimaryButton type="submit" disabled={form.processing}>Start voice OTP</PrimaryButton>
                         </div>
                     </form>
-                    <p className="form-hint mt-3">The spoken code is never stored or logged. Check the call result below.</p>
+                    <p className="form-hint mt-3">
+                        {creditsPerCall > 0 && `Each call costs ${creditsPerCall} credits, refunded when the network reports the call as free. `}
+                        Calls go to Tanzanian (+255) numbers only. The spoken code is never stored or logged. Check the call result below.
+                    </p>
                 </section>
 
                 <div className="re-table-wrap">
@@ -74,9 +77,9 @@ export default function VoiceOtpIndex({ otps }) {
                                 {otps.data.map((item) => (
                                     <tr key={item.id}>
                                         <td className="font-medium">{item.phone_number}</td>
-                                        <td className="text-xs text-muted">{item.call_id ?? '—'}</td>
+                                        <td className="text-xs text-muted">{item.call_id ?? 'None'}</td>
                                         <td><span className="badge badge-primary">{item.status}</span></td>
-                                        <td>{item.result ?? '—'}</td>
+                                        <td>{item.result ?? 'Pending'}</td>
                                         <td className="text-right">
                                             <button type="button" className="btn-outline btn-xs" onClick={() => router.post(route('voice.otp.status', item.id), {}, { preserveScroll: true })}>
                                                 Check status
