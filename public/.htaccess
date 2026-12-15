@@ -23,3 +23,32 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# --- Browser and CDN caching ---------------------------------------------------
+# Files in /build/assets are fingerprinted by Vite (their name changes whenever their
+# content does), so they can be cached for a year without ever going stale.
+<IfModule mod_headers.c>
+    <If "%{REQUEST_URI} =~ m#^/build/assets/#">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </If>
+
+    <FilesMatch "^(favicon\.(ico|svg)|apple-touch-icon\.png|robots\.txt|icon-192\.png|icon-512\.png|maskable-512\.png)$">
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+
+    # The app manifest is re-checked daily so name or icon changes reach installed apps.
+    <FilesMatch "\.webmanifest$">
+        Header set Content-Type "application/manifest+json"
+        Header set Cache-Control "public, max-age=86400"
+    </FilesMatch>
+
+    # Browsers only use fonts from another domain (such as a CDN) when this header is present.
+    <FilesMatch "\.(woff2?|ttf|otf)$">
+        Header set Access-Control-Allow-Origin "*"
+    </FilesMatch>
+</IfModule>
+
+# --- Compression ---------------------------------------------------------------
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml text/javascript application/javascript application/json image/svg+xml
+</IfModule>
