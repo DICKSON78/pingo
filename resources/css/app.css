@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* === PINGO DESIGN TOKENS === */
+/* === Pingo DESIGN TOKENS === */
 :root {
   --font: 'Outfit', 'Plus Jakarta Sans', sans-serif;
 
@@ -1569,7 +1569,7 @@ a { color: inherit; }
   .notification-panel { width: min(360px, calc(100vw - 24px)); }
 }
 
-/* === PINGO FORM HELPERS === */
+/* === Pingo FORM HELPERS === */
 .field-error {
   display: block;
   margin-top: 6px;
@@ -2143,7 +2143,7 @@ input[type='time'] { color-scheme: light; }
 
 .pocket-meter-grid { margin-top: 4px; }
 
-/* === PINGO DESIGN VOCABULARY ===
+/* === Pingo DESIGN VOCABULARY ===
    Structural patterns inspired by EuroCross portal/marketing,
    coloured entirely with Pingo brand tokens above. */
 .page-title { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }

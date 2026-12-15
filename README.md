@@ -1,83 +1,101 @@
-## Pingo — local setup
+# Pingo
+
+Pingo is a bulk SMS platform. Customers manage contacts and contact lists, send SMS and WhatsApp campaigns, run OTP and voice call-outs, buy SMS credits, and integrate through a versioned REST API. Admins manage users, credits, SMS packages, sender names and WhatsApp templates.
+
+Built with Laravel 13, Inertia.js and React 19, Tailwind CSS 4 and Vite 8. SMS delivery goes through [Textify](https://portal.textify.africa).
+
+## Requirements
+
+- PHP 8.3 or newer, with the `pdo_mysql`, `mbstring`, `xml`, `curl`, `intl`, `bcmath` and `zip` extensions
+- Composer 2
+- Node.js 20.19+ or 22.12+, and npm
+- MySQL 8 or MariaDB 10.6+
+
+## Local setup
+
+### 1. Install dependencies
+
+```bash
+git clone https://github.com/DICKSON78/pingo.git
+cd pingo
+composer install
+npm install
+```
+
+### 2. Create the database
+
+Create a `pingo` database and a user that can use it. As a MySQL/MariaDB admin:
+
+```sql
+CREATE DATABASE pingo CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+GRANT ALL PRIVILEGES ON pingo.* TO 'your_user'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+On Fedora and other distributions where MariaDB's `root` uses a password, run this with `mariadb -uroot -p`.
+
+### 3. Configure the environment
 
 ```bash
 cp .env.example .env
 php artisan key:generate
 ```
 
-Set these in `.env` (the SMS provider key is required for purchases and sender names — without it the buy buttons stay disabled and no sender names load):
+Then edit `.env`:
 
-```env
-TEXTIFY_API_KEY=your-provider-api-key
-TEXTIFY_BASE_URL=https://portal.textify.africa/api/v1
-TEXTIFY_SENDER_NAME=PINGO
-TEXTIFY_WEBHOOK_SECRET=
-```
+| Setting | What to set |
+| --- | --- |
+| `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | The database and user from step 2. |
+| `APP_URL` | Leave as `http://localhost:8000` unless you serve the app elsewhere. |
+| `SMS_GATEWAY` | `log` (the default) writes messages to `storage/logs/laravel.log` instead of sending them. Use `textify` to send real SMS. |
+| `TEXTIFY_API_KEY`, `TEXTIFY_WEBHOOK_SECRET` | Needed to send real SMS (`SMS_GATEWAY=textify`) and for features that call Textify directly: sender names, buying credits, OTP and voice. Without a key those pages still load, but the buy-credit buttons stay disabled and no sender names are offered. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Only needed for "Continue with Google". See [Google sign-in](#google-sign-in). |
 
-Then run migrations and, if `.env` changed after caching, clear the config cache:
+### 4. Create the tables and demo data
 
 ```bash
-php artisan migrate
-php artisan config:clear
-npm install && npm run build
+php artisan migrate --seed
+```
+
+The seeder creates two accounts, both with the password `password`:
+
+- `admin@pingo.app`: an administrator
+- `demo@pingo.app`: a customer with demo contacts, lists, templates and messages
+
+### 5. Run Pingo
+
+```bash
+composer dev
+```
+
+This starts the web server, queue worker, scheduler, log viewer and Vite dev server together. Open **http://localhost:8000**.
+
+The queue worker sends messages, and the scheduler sends scheduled messages, so keep `composer dev` running while you use the app.
+
+## Google sign-in
+
+1. In the [Google Cloud Console](https://console.cloud.google.com), open **APIs & Services** for your project.
+2. Under **OAuth consent screen**, choose **External** and set the app name to `Pingo`. While the app is in **Testing** mode, add every Google account you will sign in with under **Test users**.
+3. Under **Credentials**, create an **OAuth client ID** of type **Web application** with:
+   - Authorized JavaScript origin: `http://localhost:8000`
+   - Authorized redirect URI: `http://localhost:8000/auth/google/callback`
+4. Put the client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then restart `composer dev`.
+
+The redirect URI must match `APP_URL` exactly. For each other environment, add its URL as another redirect URI and set `APP_URL` there to match.
+
+## Running the tests
+
+```bash
 php artisan test
 ```
 
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+The tests use an in-memory SQLite database, so they never touch your `pingo` database. Format PHP code with `vendor/bin/pint` before committing.
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+## Troubleshooting
 
-## About Laravel
-
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
-```
-
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- **Changes to `.env` don't take effect.** Stop `composer dev` and start it again; the server's automatic restart can keep the old values. If you have cached config, also run `php artisan config:clear`.
+- **"Google sign-in failed".** The cause is written to `storage/logs/laravel.log`. Most often the client secret is wrong or the redirect URI doesn't match.
+- **Google sign-in returns to a different address.** Use `http://localhost:8000`, the address in `APP_URL`. Pingo switches you to it automatically if you start from `127.0.0.1`.
+- **A page shows old assets or "Unable to locate file in Vite manifest".** Make sure `composer dev` is running, or run `npm run build`.
+- **"Too many login attempts".** Five wrong passwords lock that email for 60 seconds.
+- **Logged out unexpectedly.** Sessions end after `SESSION_IDLE_TIMEOUT_MINUTES` (default 5) of inactivity.

@@ -170,7 +170,7 @@ export default function TransactionsIndex({ transactions, credits, packages, pur
                             <span className="sk3-chip" />
                             <span className="sk3-tap"><Icon name="Phone" size={14} /> Bulk SMS</span>
                         </div>
-                        <div className="sk3-num">PINGO CREDITS</div>
+                        <div className="sk3-num">Pingo Credits</div>
                         <div className="sk3-bottom">
                             <div>
                                 <p className="sk3-lbl">Available balance</p>
