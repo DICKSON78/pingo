@@ -9,7 +9,7 @@ import TextInput from '@/Components/TextInput';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router, useForm } from '@inertiajs/react';
 
-export default function AdminCapitalIndex({ capitals, totalCapital, totalPurchases, walletBalance, pingoCredits }) {
+export default function AdminCapitalIndex({ capitals, totalCapital, totalPaidPurchases, pendingPurchasesTotal, walletBalance, pingoCredits }) {
     const form = useForm({ amount: '', note: '' });
 
     const submit = (event) => {
@@ -50,9 +50,9 @@ export default function AdminCapitalIndex({ capitals, totalCapital, totalPurchas
                     </div>
                     <div className="stat-card tone-info">
                         <div className="min-w-0 flex-1">
-                            <p className="stat-label truncate">Customer package orders</p>
-                            <p className="stat-value">{Number(totalPurchases).toLocaleString()} TZS</p>
-                            <div className="stat-footer">Value of all package purchases</div>
+                            <p className="stat-label truncate">Customer payments collected</p>
+                            <p className="stat-value">{Number(totalPaidPurchases).toLocaleString()} TZS</p>
+                            <div className="stat-footer">Paid orders only · {Number(pendingPurchasesTotal).toLocaleString()} TZS still pending</div>
                         </div>
                         <div className="stat-icon"><Icon name="Receipt" size={22} /></div>
                     </div>

@@ -131,6 +131,65 @@ class SmsPurchaseTest extends TestCase
         $this->assertSame('paid', $purchase->fresh()->status->value);
     }
 
+    public function test_checking_a_paid_purchase_twice_credits_the_wallet_only_once(): void
+    {
+        config()->set('services.textify.api_key', 'test-key');
+
+        $user = User::factory()->create();
+        $user->forceFill(['credits' => 0])->save();
+
+        $purchase = SmsPurchase::factory()->for($user)->create([
+            'provider_purchase_id' => 'purchase-twice',
+            'quantity' => 100,
+            'status' => 'pending',
+        ]);
+
+        Http::fake([
+            '*/purchases/status' => Http::response([
+                'success' => true,
+                'data' => ['status' => 'paid'],
+            ]),
+        ]);
+
+        $this->actingAs($user)->post(route('credits.purchases.check', $purchase))->assertRedirect();
+        $this->actingAs($user)->post(route('credits.purchases.check', $purchase))->assertRedirect();
+
+        $this->assertSame(100, $user->fresh()->credits);
+    }
+
+    public function test_checking_a_failed_payment_marks_the_purchase_failed_without_crediting(): void
+    {
+        config()->set('services.textify.api_key', 'test-key');
+
+        $user = User::factory()->create();
+        $user->forceFill(['credits' => 0])->save();
+
+        $purchase = SmsPurchase::factory()->for($user)->create([
+            'provider_purchase_id' => 'purchase-failed',
+            'quantity' => 100,
+            'status' => 'pending',
+        ]);
+
+        Http::fake([
+            '*/purchases/status' => Http::response([
+                'success' => false,
+                'message' => 'payment failed',
+            ], 422),
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('credits.purchases.check', $purchase))
+            ->assertRedirect()
+            ->assertSessionHas('flash.type', 'error');
+
+        $this->assertSame(0, $user->fresh()->credits);
+        $this->assertDatabaseHas('sms_purchases', [
+            'id' => $purchase->id,
+            'status' => 'failed',
+            'failure_reason' => 'payment failed',
+        ]);
+    }
+
     public function test_requires_a_phone_number_when_buying_for_the_owners_account(): void
     {
         config()->set('services.textify.api_key', 'test-key');
@@ -153,7 +212,7 @@ class SmsPurchaseTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('credits.packages.store'), ['package_id' => $package->id])
-            ->assertSessionHas('flash.type', 'error');
+            ->assertSessionHasErrors('customer_phone_number');
 
         $this->assertDatabaseCount('sms_purchases', 0);
     }

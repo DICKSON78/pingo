@@ -58,9 +58,13 @@ class SmsPurchaseController extends Controller
                 ->withInput();
         }
 
+        $promptMessage = filled($purchase->customer_phone_number)
+            ? " USSD prompt sent to {$purchase->customer_phone_number}."
+            : '';
+
         return back()->with('flash', [
             'type' => 'success',
-            'message' => "Package ordered: {$purchase->quantity} SMS credits. USSD prompt sent to {$purchase->customer_phone_number}. Your balance is updated once payment is confirmed.",
+            'message' => "Package ordered: {$purchase->quantity} SMS credits.{$promptMessage} Your balance is updated once payment is confirmed.",
         ]);
     }
 
@@ -79,7 +83,25 @@ class SmsPurchaseController extends Controller
         try {
             $status = $client->purchaseStatus((string) $purchase->provider_purchase_id);
         } catch (TextifyException $exception) {
+            if ($this->isPaymentFailure($exception)) {
+                $purchase->update([
+                    'status' => PurchaseStatus::Failed,
+                    'failure_reason' => $exception->getMessage(),
+                ]);
+
+                return back()->with('flash', ['type' => 'error', 'message' => 'This payment failed at the provider. No credits were added.']);
+            }
+
             return back()->with('flash', ['type' => 'error', 'message' => $exception->getMessage()]);
+        }
+
+        if (($status['status'] ?? null) === 'failed') {
+            $purchase->update([
+                'status' => PurchaseStatus::Failed,
+                'failure_reason' => 'Payment failed at the provider.',
+            ]);
+
+            return back()->with('flash', ['type' => 'error', 'message' => 'This payment failed at the provider. No credits were added.']);
         }
 
         if (($status['status'] ?? null) === 'paid') {
@@ -95,5 +117,18 @@ class SmsPurchaseController extends Controller
             'type' => 'success',
             'message' => 'Payment is still pending on your phone. Approve the USSD prompt, then check again.',
         ]);
+    }
+
+    /**
+     * Whether the provider definitively rejected the payment (not a transient failure).
+     */
+    private function isPaymentFailure(TextifyException $exception): bool
+    {
+        $status = $exception->status;
+
+        return $status !== null
+            && $status >= 400
+            && $status < 500
+            && str_contains(mb_strtolower($exception->getMessage()), 'fail');
     }
 }

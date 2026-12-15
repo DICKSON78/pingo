@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreCapitalRequest;
 use App\Models\BusinessCapital;
 use App\Models\SmsPurchase;
+use App\PurchaseStatus;
 use App\Services\Textify\TextifyClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,7 +37,8 @@ class CapitalController extends Controller
         return Inertia::render('Admin/Capital/Index', [
             'capitals' => BusinessCapital::with('user')->latest()->paginate(15),
             'totalCapital' => (float) BusinessCapital::sum('amount'),
-            'totalPurchases' => (float) SmsPurchase::sum('amount'),
+            'totalPaidPurchases' => (float) SmsPurchase::where('status', PurchaseStatus::Paid)->sum('amount'),
+            'pendingPurchasesTotal' => (float) SmsPurchase::where('status', PurchaseStatus::Pending)->sum('amount'),
             'walletBalance' => $walletBalance,
             'pingoCredits' => $request->user()->credits,
         ]);

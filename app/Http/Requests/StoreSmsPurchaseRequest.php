@@ -46,6 +46,11 @@ class StoreSmsPurchaseRequest extends FormRequest
                 if (blank($this->input('amount')) && blank($this->input('package_id'))) {
                     $validator->errors()->add('amount', 'Enter an amount of at least 1,000 TZS or choose a package.');
                 }
+
+                if (blank($this->input('customer_phone_number'))
+                    && blank($this->user()?->provider_customer_id)) {
+                    $validator->errors()->add('customer_phone_number', 'Enter your M-Pesa phone number so the payment prompt can be sent to your phone.');
+                }
             },
         ];
     }

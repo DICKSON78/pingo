@@ -54,7 +54,7 @@ function PurchaseForm({ item, gatewayConfigured, onClose }) {
 
             <div className="space-y-4">
                 <div className="form-field">
-                    <InputLabel htmlFor="customer_phone_number" value="M-Pesa phone number (optional)" />
+                    <InputLabel htmlFor="customer_phone_number" value="M-Pesa phone number" />
                     <TextInput
                         id="customer_phone_number"
                         className="block w-full"
@@ -62,7 +62,7 @@ function PurchaseForm({ item, gatewayConfigured, onClose }) {
                         value={form.data.customer_phone_number}
                         onChange={(event) => form.setData('customer_phone_number', event.target.value)}
                     />
-                    <p className="form-hint">When set, a payment prompt is sent to this number.</p>
+                    <p className="form-hint">A payment prompt is sent to this number. Required unless your account is already linked to the provider.</p>
                     <InputError message={form.errors.customer_phone_number} />
                 </div>
                 <InputError message={form.errors.package_id} />
@@ -253,7 +253,7 @@ export default function TransactionsIndex({ transactions, credits, packages, pur
                             <InputError message={customForm.errors.amount} />
                         </div>
                         <div className="form-field">
-                            <InputLabel htmlFor="custom_phone" value="M-Pesa phone number (optional)" />
+                            <InputLabel htmlFor="custom_phone" value="M-Pesa phone number" />
                             <TextInput
                                 id="custom_phone"
                                 className="block w-full"
